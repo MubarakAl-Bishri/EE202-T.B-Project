@@ -11,6 +11,33 @@
 
 This project uses a unified configuration setup to enforce clean code standards and sync workspace environments across the team. We use **Ruff** for lightning-fast PEP 8 linting and formatting, alongside **uv** to manage packages natively via `pyproject.toml` (replacing legacy `requirements.txt` and `ruff.toml` layouts).
 
+### 🐍 Virtual Environment (`venv`)
+
+Before installing dependencies, create and activate a local Python virtual environment so project packages stay isolated from your global Python installation.
+
+```bash
+python3 -m venv .venv
+```
+
+Activate it depending on your shell:
+
+```bash
+# macOS / Linux
+source .venv/bin/activate
+
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+```
+
+After activation, verify it is active:
+
+```bash
+python --version
+which python
+```
+
+You should see the Python interpreter path pointing to `.venv`.
+
 ### 🚀 Quick Start for Team Members
 
 When you first clone this repository, do not use `pip install`. Instead, follow these steps to sync your local environment:
