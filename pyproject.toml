@@ -9,6 +9,7 @@ requires-python = ">=3.14"
 dependencies = [
     "pyyaml>=6.0.3",
     "packaging>=26.3",
+    "pre-commit>=4.6.2",
 ]
 
 # 🛠️ Development-only tools
