@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net">
   <diagram name="Page-1" id="--s87aGUoh06viOA9mUg">
-    <mxGraphModel dx="890" dy="630" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+    <mxGraphModel dx="827" dy="586" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -56,16 +56,16 @@
           <mxGeometry height="26" width="160" y="60" as="geometry" />
         </mxCell>
         <mxCell id="Mybru-VwGt6RMfSFU8KH-36" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;" value="Erorr Handler" vertex="1">
-          <mxGeometry height="180" width="270" x="30" y="400" as="geometry" />
+          <mxGeometry height="180" width="330" x="30" y="400" as="geometry" />
         </mxCell>
         <mxCell id="Mybru-VwGt6RMfSFU8KH-37" parent="Mybru-VwGt6RMfSFU8KH-36" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ ErrorHistory : string" vertex="1">
-          <mxGeometry height="26" width="270" y="26" as="geometry" />
+          <mxGeometry height="26" width="330" y="26" as="geometry" />
         </mxCell>
         <mxCell id="Mybru-VwGt6RMfSFU8KH-38" parent="Mybru-VwGt6RMfSFU8KH-36" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;" value="" vertex="1">
-          <mxGeometry height="8" width="270" y="52" as="geometry" />
+          <mxGeometry height="8" width="330" y="52" as="geometry" />
         </mxCell>
-        <mxCell id="Mybru-VwGt6RMfSFU8KH-39" parent="Mybru-VwGt6RMfSFU8KH-36" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ ErrorCheck()&lt;div&gt;+ TextBoxChk(Text : string) : Boolean&amp;nbsp;&lt;/div&gt;&lt;div&gt;+ PlotDomainRangeChk(x : List) : Boolean&lt;/div&gt;&lt;div&gt;+ ErrorMessage() : String&lt;/div&gt;&lt;div&gt;+ GetHistory() : string&lt;/div&gt;&lt;div&gt;+ DeleteHistory(self) : None&amp;nbsp;&lt;/div&gt;&lt;div&gt;&lt;br&gt;&lt;/div&gt;" vertex="1">
-          <mxGeometry height="120" width="270" y="60" as="geometry" />
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-39" parent="Mybru-VwGt6RMfSFU8KH-36" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ ErrorCheck()&lt;div&gt;+ TextBoxChk(Equation : string) : Boolean&amp;nbsp;&lt;/div&gt;&lt;div&gt;+ PlotDomainRangeChk(x : List, Equation : string) : Boolean&lt;/div&gt;&lt;div&gt;+ ErrorMessage() : String&lt;/div&gt;&lt;div&gt;+ GetHistory() : string&lt;/div&gt;&lt;div&gt;+ DeleteHistory(self) : None&amp;nbsp;&lt;/div&gt;&lt;div&gt;&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="120" width="330" y="60" as="geometry" />
         </mxCell>
         <mxCell id="Mybru-VwGt6RMfSFU8KH-41" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;" value="Calclus" vertex="1">
           <mxGeometry height="86" width="160" x="990" y="250" as="geometry" />
