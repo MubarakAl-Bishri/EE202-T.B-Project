@@ -1,5 +1,43 @@
 from enum import Enum
 
+# engine = mathEngine()
+
+# Normal way:
+
+# def setAngleMode(mode:str):
+# if mode.lower() in ["deg", "degree", "d" ,1, "1"]:
+#     engine.angleMode = "deg"
+# elif mode.lower() in ["rad", "radian", "r"]:
+#     engine.angleMode = "rad"
+# engine.setAngleMode("deg") or engine.setAngleMode("degree") engine.setAngleMode("d") or engine.setAngleMode(1)
+
+
+# in boolean:
+# def setAngleMode(mode: bool):
+#     if mode:
+#         engine.angleMode = "deg"
+#     else:
+#         engine.angleMode = "rad"
+
+# str type take infinite shapes, so we can pass in invalid states.
+# but using a boolean would just mean it is "either or case" True or False.
+# just image if we can apply the easy condition of boolean but with strings? that is ENUM!
+
+
+# -------
+
+# Enum way:
+# def setAngleMode(mode: AngleMode):
+#     if mode == AngleMode.DEGREE:
+#         engine.angleMode = "deg"
+#     elif mode == AngleMode.RADIAN:
+#         engine.angleMode = "rad"
+
+# engine.setAngleMode(AngleMode.DEGREE)  # or AngleMode.RADIAN
+
+
+# real example:
+
 
 # --- 1. ENUMS (Locking in valid states) ---
 class AngleMode(Enum):
@@ -75,11 +113,21 @@ class ErrorHandler:
 # --- 4. THE COMPUTATION ENGINES ---
 class MathEngine:
     def __init__(self):
-        self.angleMode = AngleMode.DEGREE
+        self.angleMode = AngleMode.DEGREE.value
 
     def execute_math(self, tokens: list) -> str:
         # Applies PEMDAS and arithmetic logic to the tokens[cite: 1]
         return f"Evaluated result of {''.join(tokens)}"
+
+    def setAngleMode(self, mode: AngleMode) -> None:
+        if mode == AngleMode.DEGREE:
+            self.angleMode = AngleMode.DEGREE.value
+        elif mode == AngleMode.RADIAN:
+            self.angleMode = AngleMode.RADIAN.value
+        else:
+            print(
+                "Invalid angle mode. Please use AngleMode.DEGREE or AngleMode.RADIAN."
+            )
 
 
 class Calculus:
@@ -134,15 +182,23 @@ class GUI:
         print(f"POPUP WARNING: {message}")
 
 
-# --- EXECUTION TRACE ---
-app = GUI()
+engine = MathEngine()
+# print(engine.angleMode)
+engine.setAngleMode(AngleMode.DEGREE)
+print(engine.angleMode)
+engine.setAngleMode(AngleMode.RADIAN)
+print(engine.angleMode)
 
-# Scenario A: User types 5 / 0
-app.on_token_button_clicked("5")
-app.on_token_button_clicked("/")
-app.on_token_button_clicked("0")
 
-# Pressing "="
-print("\n--- Pressing '=' ---")
-app.on_calculate_clicked()
-# Output: POPUP WARNING: Math Error: Cannot divide by zero.
+# # --- EXECUTION TRACE ---
+# app = GUI()
+
+# # Scenario A: User types 5 / 0
+# app.on_token_button_clicked("5")
+# app.on_token_button_clicked("/")
+# app.on_token_button_clicked("0")
+
+# # Pressing "="
+# print("\n--- Pressing '=' ---")
+# app.on_calculate_clicked()
+# # Output: POPUP WARNING: Math Error: Cannot divide by zero.
