@@ -1,63 +1,148 @@
+from enum import Enum
+
+
+# --- 1. ENUMS (Locking in valid states) ---
+class AngleMode(Enum):
+    DEGREE = "DEG"
+    RADIAN = "RAD"
+
+
+class CalculusOperation(Enum):
+    DERIVATIVE = 1
+    INDEFINITE_INTEGRAL = 2
+    DEFINITE_INTEGRAL = 3
+
+
+class PredefinedFunction(Enum):
+    LINEAR = "x"
+    SINE = "sin(x)"
+    # ... other functions
+
+
+class ErrorType(Enum):
+    DIV_BY_ZERO = 1
+    SYNTAX_ERROR = 2
+    EMPTY_INPUT = 3
+    VALID = 4  # Added to indicate a pass
+
+
+# --- 2. THE MEMORY & TRANSLATOR ---
 class ExpressionParser:
     def __init__(self):
-        # Acts as the memory buffer[cite: 1]
         self.tokens = []
 
     def add_token(self, token: str):
-        # Groups and stores the input[cite: 3]
         self.tokens.append(token)
 
     def get_display_string(self) -> str:
-        # Returns the combined text so the GUI can update the screen[cite: 3]
         return "".join(self.tokens)
 
-    def to_sympy_expr(self):
-        # Translates the raw text into a format the Calculus engine understands[cite: 1]
-        return "".join(self.tokens)
+    def get_token_list(self) -> list:
+        return self.tokens
+
+
+# --- 3. THE SECURITY GUARD ---
+class ErrorHandler:
+    def __init__(self):
+        self.error_history = []
+
+    def ErrorCheck(self, tokens: list) -> ErrorType:
+        # Checks if input is complete, brackets are closed, etc.[cite: 1]
+        if not tokens:
+            return ErrorType.EMPTY_INPUT
+
+        expression = "".join(tokens)
+        if "/0" in expression:
+            return ErrorType.DIV_BY_ZERO
+
+        if expression.count("(") != expression.count(")"):
+            return ErrorType.SYNTAX_ERROR
+
+        return ErrorType.VALID
+
+    def ErrorMessage(self, error: ErrorType) -> str:
+        # Translates the error Enum into a clean warning message[cite: 4]
+        messages = {
+            ErrorType.DIV_BY_ZERO: "Math Error: Cannot divide by zero.",
+            ErrorType.SYNTAX_ERROR: "Syntax Error: Unclosed brackets.",
+            ErrorType.EMPTY_INPUT: "Error: No input provided.",
+        }
+        msg = messages.get(error, "Unknown Error")
+        self.error_history.append(msg)
+        return msg
+
+
+# --- 4. THE COMPUTATION ENGINES ---
+class MathEngine:
+    def __init__(self):
+        self.angleMode = AngleMode.DEGREE
+
+    def execute_math(self, tokens: list) -> str:
+        # Applies PEMDAS and arithmetic logic to the tokens[cite: 1]
+        return f"Evaluated result of {''.join(tokens)}"
 
 
 class Calculus:
     def differentiate(self, expr: str) -> str:
-        # Computes the derivative and returns the result[cite: 2]
-        # (In the real app, this would use the sympy library)
-        return f"Calculated derivative of: {expr}"
+        return f"Derivative of {expr}"
 
 
+class Plotter:
+    def plot_function(self, func: PredefinedFunction, start: float, end: float):
+        # Generates coordinates and draws the curve[cite: 2]
+        print(f"Plotting {func.value} from {start} to {end}")
+
+
+class SystemSolver:
+    # Notice this takes raw numbers, entirely bypassing the ExpressionParser[cite: 2]
+    def solve_linear_system(self, a1, b1, c1, a2, b2, c2):
+        print("Solving equations...")
+
+
+# --- 5. THE CENTRAL COORDINATOR ---
 class GUI:
     def __init__(self):
-        # The GUI owns instances of all other classes[cite: 1]
         self.parser = ExpressionParser()
+        self.error_handler = ErrorHandler()
+        self.math_engine = MathEngine()
         self.calc_engine = Calculus()
+        self.plotter = Plotter()
+        self.solver = SystemSolver()
 
-    # --- How the GUI handles a button click ---
     def on_token_button_clicked(self, token: str):
-        # 1. Forward the raw click to the parser[cite: 3]
         self.parser.add_token(token)
+        print(f"Screen: {self.parser.get_display_string()}")
 
-        # 2. Get the clean string back and update the screen[cite: 3]
-        current_screen_text = self.parser.get_display_string()
-        print(f"Calculator Screen: {current_screen_text}")
+    def on_calculate_clicked(self):
+        # 1. GUI gets the list from ExpressionParser[cite: 3]
+        tokens = self.parser.get_token_list()
 
-    # --- How the GUI handles executing a calculation ---
-    def on_calculus_execute(self):
-        # 1. Get the translated mathematical expression from the parser[cite: 2]
-        math_expression = self.parser.to_sympy_expr()
+        # 2. GUI hands it to ErrorHandler to verify[cite: 3]
+        status = self.error_handler.ErrorCheck(tokens)
 
-        # 2. Hand it to the Calculus class to do the actual work[cite: 2]
-        result = self.calc_engine.differentiate(math_expression)
+        # 3. Check the result
+        if status != ErrorType.VALID:
+            # If bad, get the readable warning and show it[cite: 4]
+            warning = self.error_handler.ErrorMessage(status)
+            self.show_error_dialog(warning)
+        else:
+            # 4. If approved, pass to MathEngine[cite: 3]
+            result = self.math_engine.execute_math(tokens)
+            print(f"Result: {result}")
 
-        # 3. Display the final result to the user
-        print(f"Result Screen: {result}")
+    def show_error_dialog(self, message: str):
+        print(f"POPUP WARNING: {message}")
 
 
-# --- Execution Trace: What happens when the app runs ---
-
+# --- EXECUTION TRACE ---
 app = GUI()
 
-# User clicks the 'x', '^', and '2' buttons on the screen
-app.on_token_button_clicked("x")
-app.on_token_button_clicked("^")
-app.on_token_button_clicked("2")
+# Scenario A: User types 5 / 0
+app.on_token_button_clicked("5")
+app.on_token_button_clicked("/")
+app.on_token_button_clicked("0")
 
-# User clicks the "Differentiate" button
-app.on_calculus_execute()
+# Pressing "="
+print("\n--- Pressing '=' ---")
+app.on_calculate_clicked()
+# Output: POPUP WARNING: Math Error: Cannot divide by zero.
