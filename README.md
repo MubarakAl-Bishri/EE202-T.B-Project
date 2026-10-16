@@ -4,7 +4,7 @@
 - Mubarak Ismail Al-Bishri
 - Mohammad Almenhali (fixed)
 - Naeif
-- Mechaill
+- Meshal Saud Alharbi
 - abalrahmaaan
 
 ## 🛠️ Code Quality & Dependency Management
