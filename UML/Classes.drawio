@@ -1,148 +1,119 @@
 <mxfile host="app.diagrams.net">
   <diagram name="Page-1" id="--s87aGUoh06viOA9mUg">
-    <mxGraphModel dx="3879" dy="1480" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+    <mxGraphModel dx="3161" dy="993" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="Mybru-VwGt6RMfSFU8KH-17" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;" value="MathEngine" vertex="1">
-          <mxGeometry height="190" width="280" x="930" y="30" as="geometry">
-            <mxRectangle height="30" width="110" x="290" y="362" as="alternateBounds" />
-          </mxGeometry>
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;" value="&lt;b&gt;CLASSES&lt;/b&gt;" vertex="1">
+          <mxGeometry height="150" width="240" x="-120" y="330" as="geometry" />
         </mxCell>
-        <mxCell id="Mybru-VwGt6RMfSFU8KH-18" parent="Mybru-VwGt6RMfSFU8KH-17" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ angleMode: AngleMode&lt;div&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;- memoryVal: float&lt;br&gt;&lt;/div&gt;&lt;div&gt;- currentResult: float&lt;/div&gt;" vertex="1">
-          <mxGeometry height="52" width="280" y="26" as="geometry" />
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-17" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;" value="MathEngine" vertex="1">
+          <mxGeometry height="104" width="230" x="290" y="362" as="geometry" />
+        </mxCell>
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-18" parent="Mybru-VwGt6RMfSFU8KH-17" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="- angle_mode: AngleMode" vertex="1">
+          <mxGeometry height="26" width="230" y="26" as="geometry" />
         </mxCell>
         <mxCell id="Mybru-VwGt6RMfSFU8KH-19" parent="Mybru-VwGt6RMfSFU8KH-17" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;" value="" vertex="1">
-          <mxGeometry height="8" width="280" y="78" as="geometry" />
+          <mxGeometry height="8" width="230" y="52" as="geometry" />
         </mxCell>
-        <mxCell id="Mybru-VwGt6RMfSFU8KH-20" parent="Mybru-VwGt6RMfSFU8KH-17" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="&lt;div&gt;+ evaluate(tokenList: list[str]): float&lt;/div&gt;&lt;div&gt;+ applyPEMDAS(tokens: list[str]): float&lt;/div&gt;&lt;div&gt;+ setAngleMode(mode: AngleMode): void&lt;/div&gt;&lt;div&gt;+ executeTrig(func: str, val: float): float&lt;/div&gt;&lt;div&gt;+ executeArithmetic (op: str, a: float, b: float): float&lt;/div&gt;+ sum(x: float, y: float): float" vertex="1">
-          <mxGeometry height="104" width="280" y="86" as="geometry" />
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-20" parent="Mybru-VwGt6RMfSFU8KH-17" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ evaluate(tokens: list[str]): float&lt;br/&gt;+ set_angle_mode(mode: AngleMode): void" vertex="1">
+          <mxGeometry height="44" width="230" y="60" as="geometry" />
         </mxCell>
-        <mxCell id="Mybru-VwGt6RMfSFU8KH-22" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;" value="Plotter&lt;div&gt;&lt;br&gt;&lt;/div&gt;" vertex="1">
-          <mxGeometry height="190" width="510" x="1240" y="30" as="geometry" />
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-22" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;" value="GraphPlotter" vertex="1">
+          <mxGeometry height="140" width="370" x="550" y="362" as="geometry" />
         </mxCell>
-        <mxCell id="Mybru-VwGt6RMfSFU8KH-23" parent="Mybru-VwGt6RMfSFU8KH-22" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="- figure: matplotlib.figure.Figure&amp;nbsp;&lt;br&gt;- canvas: FigureCanvasQTAgg&lt;br&gt;- axes: matplotlib.axes.Axes&amp;nbsp;" vertex="1">
-          <mxGeometry height="54" width="510" y="26" as="geometry" />
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-23" parent="Mybru-VwGt6RMfSFU8KH-22" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="- figure: Figure&lt;br/&gt;- canvas: FigureCanvasQTAgg&lt;br/&gt;- axes: Axes" vertex="1">
+          <mxGeometry height="54" width="370" y="26" as="geometry" />
         </mxCell>
         <mxCell id="Mybru-VwGt6RMfSFU8KH-24" parent="Mybru-VwGt6RMfSFU8KH-22" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;" value="" vertex="1">
-          <mxGeometry height="8" width="510" y="80" as="geometry" />
+          <mxGeometry height="8" width="370" y="80" as="geometry" />
         </mxCell>
-        <mxCell id="Mybru-VwGt6RMfSFU8KH-25" parent="Mybru-VwGt6RMfSFU8KH-22" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ __init__()                                                                      |&lt;br&gt;+ plot_function(func: PredefinedFunctions, x_start: float, x_end: float): canvas&amp;nbsp;&lt;br&gt;- _generate_x_array(x_start: float, x_end: float): numpy.ndarray&lt;br&gt;- _evaluate_function(func: PredefinedFunctions, x_vals: numpy.ndarray): ndarray&lt;br&gt;- _apply_formatting(func_name: str, x_start: float, x_end: float): void&lt;br&gt;- _clear_canvas(): void&amp;nbsp; &amp;nbsp;&amp;nbsp;" vertex="1">
-          <mxGeometry height="102" width="510" y="88" as="geometry" />
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-25" parent="Mybru-VwGt6RMfSFU8KH-22" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ plot_function(func: PredefinedFunction, x_start: float, x_end: float): FigureCanvasQTAgg&lt;br/&gt;- clear_canvas(): void" vertex="1">
+          <mxGeometry height="52" width="370" y="88" as="geometry" />
+        </mxCell>
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-27" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;" value="SystemSolver" vertex="1">
+          <mxGeometry height="86" width="350" x="950" y="362" as="geometry" />
+        </mxCell>
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-28" parent="Mybru-VwGt6RMfSFU8KH-27" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="- tolerance: float" vertex="1">
+          <mxGeometry height="26" width="350" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-29" parent="Mybru-VwGt6RMfSFU8KH-27" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;" value="" vertex="1">
+          <mxGeometry height="8" width="350" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-30" parent="Mybru-VwGt6RMfSFU8KH-27" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ solve(eq1: LinearEquation, eq2: LinearEquation): tuple[float, float]" vertex="1">
+          <mxGeometry height="26" width="350" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="LinearEquation-1" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;" value="LinearEquation" vertex="1">
+          <mxGeometry height="124" width="220" x="1330" y="362" as="geometry" />
+        </mxCell>
+        <mxCell id="LinearEquation-2" parent="LinearEquation-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="- a: float&lt;br/&gt;- b: float&lt;br/&gt;- c: float" vertex="1">
+          <mxGeometry height="54" width="220" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="LinearEquation-3" parent="LinearEquation-1" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;" value="" vertex="1">
+          <mxGeometry height="8" width="220" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="LinearEquation-4" parent="LinearEquation-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ __init__(a: float, b: float, c: float)" vertex="1">
+          <mxGeometry height="36" width="220" y="88" as="geometry" />
         </mxCell>
         <mxCell id="Mybru-VwGt6RMfSFU8KH-31" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;" value="GUI" vertex="1">
-          <mxGeometry height="300" width="330" x="-1140" y="30" as="geometry" />
+          <mxGeometry height="330" width="380" x="-1140" y="10" as="geometry" />
         </mxCell>
-        <mxCell id="Mybru-VwGt6RMfSFU8KH-32" parent="Mybru-VwGt6RMfSFU8KH-31" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="- parser: ExpressionParser&lt;br/&gt;- math_engine: MathEngine&lt;br/&gt;- calc_engine: Calculus&lt;br/&gt;- solver: SystemSolver&lt;br/&gt;- plotter: Plotter&lt;br/&gt;- error_handler: ErrorHandler" vertex="1">
-          <mxGeometry height="104" width="330" y="26" as="geometry" />
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-32" parent="Mybru-VwGt6RMfSFU8KH-31" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="- parser: ExpressionParser&lt;br/&gt;- math_engine: MathEngine&lt;br/&gt;- calc_engine: Calculus&lt;br/&gt;- solver: SystemSolver&lt;br/&gt;- plotter: GraphPlotter&lt;br/&gt;- error_handler: ErrorHandler" vertex="1">
+          <mxGeometry height="104" width="380" y="26" as="geometry" />
         </mxCell>
         <mxCell id="Mybru-VwGt6RMfSFU8KH-33" parent="Mybru-VwGt6RMfSFU8KH-31" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;" value="" vertex="1">
-          <mxGeometry height="8" width="330" y="130" as="geometry" />
+          <mxGeometry height="8" width="380" y="130" as="geometry" />
         </mxCell>
-        <mxCell id="Mybru-VwGt6RMfSFU8KH-34" parent="Mybru-VwGt6RMfSFU8KH-31" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ init_ui(): void&amp;nbsp;&lt;div&gt;+ on_token_button_clicked(token: str): void&amp;nbsp;&lt;/div&gt;&lt;div&gt;+ on_delete_clicked(): void&amp;nbsp;&lt;/div&gt;&lt;div&gt;+ on_clear_clicked(): void&amp;nbsp;&lt;/div&gt;&lt;div&gt;+ on_angle_mode_toggled(mode: AngleMode): void&amp;nbsp;&lt;/div&gt;&lt;div&gt;+ on_calculate_clicked(): void&lt;br/&gt;+ on_calculus_execute(op_type: CalculusOperation): void&amp;nbsp;&lt;/div&gt;&lt;div&gt;+ on_solve_clicked(): void&amp;nbsp;&lt;/div&gt;&lt;div&gt;+ on_plot_clicked(): void&amp;nbsp;&lt;/div&gt;&lt;div&gt;+ show_error_dialog(message: str): void&lt;/div&gt;" vertex="1">
-          <mxGeometry height="162" width="330" y="138" as="geometry" />
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-34" parent="Mybru-VwGt6RMfSFU8KH-31" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ init_ui(): void&lt;br/&gt;+ on_token_button_clicked(token: str): void&lt;br/&gt;+ on_delete_clicked(): void&lt;br/&gt;+ on_clear_clicked(): void&lt;br/&gt;+ on_angle_mode_toggled(mode: AngleMode): void&lt;br/&gt;+ on_calculate_clicked(): void&lt;br/&gt;+ on_calculus_execute(op_type: CalculusOperation): void&lt;br/&gt;+ on_solve_clicked(): void&lt;br/&gt;+ on_plot_clicked(): void&lt;br/&gt;+ show_error_dialog(message: str): void" vertex="1">
+          <mxGeometry height="192" width="380" y="138" as="geometry" />
         </mxCell>
         <mxCell id="Mybru-VwGt6RMfSFU8KH-36" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;" value="ErrorHandler" vertex="1">
-          <mxGeometry height="180" width="330" x="10" y="30" as="geometry" />
+          <mxGeometry height="160" width="370" x="40" y="30" as="geometry" />
         </mxCell>
-        <mxCell id="Mybru-VwGt6RMfSFU8KH-37" parent="Mybru-VwGt6RMfSFU8KH-36" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="- ErrorHistory : string" vertex="1">
-          <mxGeometry height="26" width="330" y="26" as="geometry" />
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-37" parent="Mybru-VwGt6RMfSFU8KH-36" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="- error_history: list[str]" vertex="1">
+          <mxGeometry height="26" width="370" y="26" as="geometry" />
         </mxCell>
         <mxCell id="Mybru-VwGt6RMfSFU8KH-38" parent="Mybru-VwGt6RMfSFU8KH-36" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;" value="" vertex="1">
-          <mxGeometry height="8" width="330" y="52" as="geometry" />
+          <mxGeometry height="8" width="370" y="52" as="geometry" />
         </mxCell>
-        <mxCell id="Mybru-VwGt6RMfSFU8KH-39" parent="Mybru-VwGt6RMfSFU8KH-36" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ ErrorHandler()&lt;div&gt;+ TextBoxChk(Equation : string) : Boolean&amp;nbsp;&lt;/div&gt;&lt;div&gt;+ PlotDomainRangeChk(x : List, Equation : string) : Boolean&lt;/div&gt;&lt;div&gt;+ ErrorMessage() : String&lt;/div&gt;&lt;div&gt;+ GetHistory() : string&lt;/div&gt;&lt;div&gt;+ DeleteHistory(self) : None&amp;nbsp;&lt;/div&gt;" vertex="1">
-          <mxGeometry height="120" width="330" y="60" as="geometry" />
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-39" parent="Mybru-VwGt6RMfSFU8KH-36" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ translate_exception(e: Exception): tuple[ErrorType, str]&lt;br/&gt;+ validate_syntax(tokens: list[str]): bool&lt;br/&gt;+ add_to_history(error_msg: str): void&lt;br/&gt;+ get_history(): list[str]&lt;br/&gt;+ clear_history(): void" vertex="1">
+          <mxGeometry height="100" width="370" y="60" as="geometry" />
         </mxCell>
         <mxCell id="Mybru-VwGt6RMfSFU8KH-41" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;" value="Calculus" vertex="1">
-          <mxGeometry height="136" width="470" x="-470" y="30" as="geometry" />
+          <mxGeometry height="116" width="480" x="-470" y="30" as="geometry" />
         </mxCell>
-        <mxCell id="Mybru-VwGt6RMfSFU8KH-42" parent="Mybru-VwGt6RMfSFU8KH-41" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="- x: sympy.Symbol&amp;nbsp;" vertex="1">
-          <mxGeometry height="34" width="470" y="26" as="geometry" />
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-42" parent="Mybru-VwGt6RMfSFU8KH-41" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="- symbol_x: sympy.Symbol" vertex="1">
+          <mxGeometry height="26" width="480" y="26" as="geometry" />
         </mxCell>
         <mxCell id="Mybru-VwGt6RMfSFU8KH-43" parent="Mybru-VwGt6RMfSFU8KH-41" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;" value="" vertex="1">
-          <mxGeometry height="8" width="470" y="60" as="geometry" />
+          <mxGeometry height="8" width="480" y="52" as="geometry" />
         </mxCell>
-        <mxCell id="Mybru-VwGt6RMfSFU8KH-44" parent="Mybru-VwGt6RMfSFU8KH-41" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ differentiate(expr: sympy.Expr, order: int = 1): str&lt;br/&gt;+ integrate_indefinite(expr: sympy.Expr): str&lt;br/&gt;+ integrate_definite(expr: sympy.Expr, lower_bound: float, upper_bound: float): float&amp;nbsp;" vertex="1">
-          <mxGeometry height="68" width="470" y="68" as="geometry" />
+        <mxCell id="Mybru-VwGt6RMfSFU8KH-44" parent="Mybru-VwGt6RMfSFU8KH-41" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ compute_derivative(func_str: str, point: float): float&lt;br/&gt;+ compute_integral(func_str: str, lower: float, upper: float): float" vertex="1">
+          <mxGeometry height="56" width="480" y="60" as="geometry" />
         </mxCell>
         <mxCell id="bcRuZaiaN72NVSc1Cda_-1" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;" value="ExpressionParser" vertex="1">
-          <mxGeometry height="200" width="300" x="-790" y="30" as="geometry" />
+          <mxGeometry height="140" width="340" x="-790" y="30" as="geometry" />
         </mxCell>
-        <mxCell id="bcRuZaiaN72NVSc1Cda_-2" parent="bcRuZaiaN72NVSc1Cda_-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="- tokens: list[str]&lt;br/&gt;- symbol_x: sympy.Symbol" vertex="1">
-          <mxGeometry height="44" width="300" y="26" as="geometry" />
+        <mxCell id="bcRuZaiaN72NVSc1Cda_-2" parent="bcRuZaiaN72NVSc1Cda_-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="- raw_input: str&lt;br/&gt;- tokens: list[str]" vertex="1">
+          <mxGeometry height="44" width="340" y="26" as="geometry" />
         </mxCell>
         <mxCell id="bcRuZaiaN72NVSc1Cda_-3" parent="bcRuZaiaN72NVSc1Cda_-1" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;" value="" vertex="1">
-          <mxGeometry height="8" width="300" y="70" as="geometry" />
+          <mxGeometry height="8" width="340" y="70" as="geometry" />
         </mxCell>
-        <mxCell id="bcRuZaiaN72NVSc1Cda_-4" parent="bcRuZaiaN72NVSc1Cda_-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ add_token(token: str): void&lt;br/&gt;+ delete_last(): void&lt;br/&gt;+ clear(): void&lt;br/&gt;+ get_display_string(): str&lt;br/&gt;+ get_token_list(): list[str]&lt;br/&gt;+ to_sympy_expr(): sympy.Expr&lt;br/&gt;+ expr_to_numpy_func(expr: sympy.Expr): Callable&amp;nbsp;" vertex="1">
-          <mxGeometry height="122" width="300" y="78" as="geometry" />
+        <mxCell id="bcRuZaiaN72NVSc1Cda_-4" parent="bcRuZaiaN72NVSc1Cda_-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+ tokenize_expression(raw: str): list[str]&lt;br/&gt;+ parse_equation_coefficients(raw: str): float&lt;br/&gt;+ format_function(raw: str): str" vertex="1">
+          <mxGeometry height="62" width="340" y="78" as="geometry" />
         </mxCell>
-        <mxCell id="bcRuZaiaN72NVSc1Cda_-7" parent="1" style="verticalAlign=top;align=left;overflow=fill;html=1;whiteSpace=wrap;" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;i&gt;&amp;lt;&amp;lt;&lt;/i&gt;enumeration&lt;i&gt;&amp;gt;&amp;gt;&lt;/i&gt;&lt;br&gt;&lt;b&gt;AngleMode&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot; style=&quot;border-style:solid;&quot;&gt;&lt;p style=&quot;margin:0px;margin-left:4px;&quot;&gt;+ DEGREE = &quot;DEG&quot;&lt;br/&gt;+ RADIAN = &quot;RAD&quot;&lt;/p&gt;&lt;p style=&quot;margin:0px;margin-left:4px;&quot;&gt;&lt;br&gt;&lt;/p&gt;" vertex="1">
-          <mxGeometry height="86" width="190" x="-500" y="360" as="geometry" />
+        <mxCell id="bcRuZaiaN72NVSc1Cda_-7" parent="1" style="verticalAlign=top;align=left;overflow=fill;html=1;whiteSpace=wrap;" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;i&gt;&amp;lt;&amp;lt;&lt;/i&gt;enumeration&lt;i&gt;&amp;gt;&amp;gt;&lt;/i&gt;&lt;br&gt;&lt;b&gt;AngleMode&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot; style=&quot;border-style:solid;&quot;&gt;&lt;p style=&quot;margin:0px;margin-left:4px;&quot;&gt;+ DEGREE&lt;br/&gt;+ RADIAN&lt;/p&gt;" vertex="1">
+          <mxGeometry height="86" width="190" x="-510" y="360" as="geometry" />
         </mxCell>
-        <mxCell id="bcRuZaiaN72NVSc1Cda_-8" parent="1" style="verticalAlign=top;align=left;overflow=fill;html=1;whiteSpace=wrap;" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;i&gt;&amp;lt;&amp;lt;&lt;/i&gt;enumeration&lt;i&gt;&amp;gt;&amp;gt;&lt;/i&gt;&lt;br&gt;&lt;b&gt;PredefinedFunction&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot; style=&quot;border-style:solid;&quot;&gt;&lt;p style=&quot;margin:0px;margin-left:4px;&quot;&gt;+ LINEAR = &quot;x&quot;&lt;br&gt;+ QUADRATIC = &quot;x^2&quot;&lt;br&gt;+ CUBIC = &quot;x^3&quot;&lt;br&gt;+ SINE = &quot;sin(x)&quot;&lt;br&gt;+ COSINE = &quot;cos(x)&quot;&lt;br&gt;+ EXP = &quot;e^x&quot;&lt;br&gt;+ LN = &quot;ln(x)&quot;&lt;/p&gt;&lt;p style=&quot;margin:0px;margin-left:4px;&quot;&gt;+ CUSTOM = &quot;custom&quot;&lt;/p&gt;" vertex="1">
+        <mxCell id="bcRuZaiaN72NVSc1Cda_-8" parent="1" style="verticalAlign=top;align=left;overflow=fill;html=1;whiteSpace=wrap;" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;i&gt;&amp;lt;&amp;lt;&lt;/i&gt;enumeration&lt;i&gt;&amp;gt;&amp;gt;&lt;/i&gt;&lt;br&gt;&lt;b&gt;PredefinedFunction&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot; style=&quot;border-style:solid;&quot;&gt;&lt;p style=&quot;margin:0px;margin-left:4px;&quot;&gt;+ LINEAR&lt;br&gt;+ QUADRATIC&lt;br&gt;+ CUBIC&lt;br&gt;+ SINE&lt;br&gt;+ COSINE&lt;br&gt;+ EXP&lt;br&gt;+ LN&lt;/p&gt;&lt;p style=&quot;margin:0px;margin-left:4px;&quot;&gt;+ CUSTOM&lt;/p&gt;" vertex="1">
           <mxGeometry height="170" width="190" x="-1140" y="360" as="geometry" />
         </mxCell>
-        <mxCell id="bcRuZaiaN72NVSc1Cda_-9" parent="1" style="verticalAlign=top;align=left;overflow=fill;html=1;whiteSpace=wrap;" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;i&gt;&amp;lt;&amp;lt;&lt;/i&gt;enumeration&lt;i&gt;&amp;gt;&amp;gt;&lt;/i&gt;&lt;br&gt;&lt;span style=&quot;text-align: left;&quot;&gt;&lt;b&gt;CalculusOperation&lt;/b&gt;&lt;/span&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot; style=&quot;border-style:solid;&quot;&gt;&lt;p style=&quot;margin:0px;margin-left:4px;&quot;&gt;+ DERIVATIVE = 1&lt;br&gt;+ INDEFINITE_INTEGRAL = 2&lt;br&gt;+ DEFINITE_INTEGRAL = 3&lt;/p&gt;&lt;p style=&quot;margin:0px;margin-left:4px;&quot;&gt;&lt;br&gt;&lt;/p&gt;" vertex="1">
-          <mxGeometry height="130" width="190" x="-720" y="360" as="geometry" />
+        <mxCell id="bcRuZaiaN72NVSc1Cda_-9" parent="1" style="verticalAlign=top;align=left;overflow=fill;html=1;whiteSpace=wrap;" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;i&gt;&amp;lt;&amp;lt;&lt;/i&gt;enumeration&lt;i&gt;&amp;gt;&amp;gt;&lt;/i&gt;&lt;br&gt;&lt;span style=&quot;text-align: left;&quot;&gt;&lt;b&gt;CalculusOperation&lt;/b&gt;&lt;/span&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot; style=&quot;border-style:solid;&quot;&gt;&lt;p style=&quot;margin:0px;margin-left:4px;&quot;&gt;+ DERIVATIVE&lt;br&gt;+ INDEFINITE_INTEGRAL&lt;br&gt;+ DEFINITE_INTEGRAL&lt;/p&gt;" vertex="1">
+          <mxGeometry height="110" width="190" x="-720" y="360" as="geometry" />
         </mxCell>
-        <mxCell id="bcRuZaiaN72NVSc1Cda_-10" parent="1" style="verticalAlign=top;align=left;overflow=fill;html=1;whiteSpace=wrap;" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;i&gt;&amp;lt;&amp;lt;&lt;/i&gt;enumeration&lt;i&gt;&amp;gt;&amp;gt;&lt;/i&gt;&lt;br&gt;&lt;b&gt;ErrorType&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot; style=&quot;border-style:solid;&quot;&gt;&lt;p style=&quot;margin:0px;margin-left:4px;&quot;&gt;+ DIV_BY_ZERO&lt;br&gt;+ DOMAIN_ERROR&lt;br&gt;+ SYNTAX_ERROR&lt;br&gt;+ EMPTY_INPUT&lt;br&gt;+ NON_NUMERIC_INPUT&lt;br&gt;+ NO_UNIQUE_SOLUTION&lt;br&gt;+ INVALID_RANGE&lt;/p&gt;&lt;p style=&quot;margin:0px;margin-left:4px;&quot;&gt;&lt;br&gt;&lt;/p&gt;" vertex="1">
+        <mxCell id="bcRuZaiaN72NVSc1Cda_-10" parent="1" style="verticalAlign=top;align=left;overflow=fill;html=1;whiteSpace=wrap;" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;i&gt;&amp;lt;&amp;lt;&lt;/i&gt;enumeration&lt;i&gt;&amp;gt;&amp;gt;&lt;/i&gt;&lt;br&gt;&lt;b&gt;ErrorType&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot; style=&quot;border-style:solid;&quot;&gt;&lt;p style=&quot;margin:0px;margin-left:4px;&quot;&gt;+ DIV_BY_ZERO&lt;br&gt;+ DOMAIN_ERROR&lt;br&gt;+ SYNTAX_ERROR&lt;br&gt;+ EMPTY_INPUT&lt;br&gt;+ NON_NUMERIC_INPUT&lt;br&gt;+ NO_UNIQUE_SOLUTION&lt;br&gt;+ INVALID_RANGE&lt;/p&gt;" vertex="1">
           <mxGeometry height="160" width="190" x="-930" y="360" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-5" parent="1" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=34;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;" value="&lt;b&gt;SystemSolver&lt;/b&gt;" vertex="1">
-          <mxGeometry height="222" width="260" x="650" y="30" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-13" parent="xk_ureOzqJVbwbZ0qBYr-5" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontColor=#000000;" value="&lt;span style=&quot;font-family: anthropic-sans, sans-serif; font-size: 13px; white-space: nowrap;&quot;&gt;-eq1: LinearEquation&lt;/span&gt;" vertex="1">
-          <mxGeometry height="20" width="260" y="34" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-15" parent="xk_ureOzqJVbwbZ0qBYr-5" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontColor=#000000;" value="&lt;span style=&quot;font-family: anthropic-sans, sans-serif; font-size: 13px; white-space: nowrap;&quot;&gt;-eq2: LinearEquation&lt;/span&gt;" vertex="1">
-          <mxGeometry height="20" width="260" y="54" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-14" parent="xk_ureOzqJVbwbZ0qBYr-5" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontColor=#000000;" value="&lt;span style=&quot;font-family: anthropic-sans, sans-serif; font-size: 13px; white-space: nowrap;&quot;&gt;-tolerance: float&lt;/span&gt;" vertex="1">
-          <mxGeometry height="20" width="260" y="74" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-10" parent="xk_ureOzqJVbwbZ0qBYr-5" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;" value="" vertex="1">
-          <mxGeometry height="8" width="260" y="94" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-12" parent="xk_ureOzqJVbwbZ0qBYr-5" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;fontColor=#000000;" value="&lt;span style=&quot;font-family: anthropic-sans, sans-serif; font-size: 13px; text-align: center; white-space: nowrap;&quot;&gt;+set_coefficients(inputs: list&amp;lt;str&amp;gt;) : void&lt;/span&gt;" vertex="1">
-          <mxGeometry height="20" width="260" y="102" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-16" parent="xk_ureOzqJVbwbZ0qBYr-5" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;fontColor=#000000;" value="&lt;span style=&quot;font-family: anthropic-sans, sans-serif; font-size: 13px; text-align: center; white-space: nowrap;&quot;&gt;-parse_value(text: str) : float&lt;/span&gt;" vertex="1">
-          <mxGeometry height="20" width="260" y="122" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-17" parent="xk_ureOzqJVbwbZ0qBYr-5" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;fontColor=#000000;" value="&lt;span style=&quot;font-family: anthropic-sans, sans-serif; font-size: 13px; text-align: center; white-space: nowrap;&quot;&gt;-determinant() : float&lt;/span&gt;" vertex="1">
-          <mxGeometry height="20" width="260" y="142" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-18" parent="xk_ureOzqJVbwbZ0qBYr-5" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;fontColor=#000000;" value="&lt;span style=&quot;font-family: anthropic-sans, sans-serif; font-size: 13px; text-align: center; white-space: nowrap;&quot;&gt;+has_unique_solution() : bool&lt;/span&gt;" vertex="1">
-          <mxGeometry height="20" width="260" y="162" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-20" parent="xk_ureOzqJVbwbZ0qBYr-5" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;fontColor=#000000;" value="&lt;span style=&quot;font-family: anthropic-sans, sans-serif; font-size: 13px; text-align: center; white-space: nowrap; color: rgb(0, 0, 0);&quot;&gt;+solve() : list&amp;lt;float&amp;gt;&lt;/span&gt;" vertex="1">
-          <mxGeometry height="20" width="260" y="182" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-19" parent="xk_ureOzqJVbwbZ0qBYr-5" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;fontColor=#000000;" value="&lt;span style=&quot;font-family: anthropic-sans, sans-serif; font-size: 13px; text-align: center; white-space: nowrap;&quot;&gt;+get_system_type() : str&lt;/span&gt;" vertex="1">
-          <mxGeometry height="20" width="260" y="202" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-22" parent="1" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontColor=#000000;" value="&lt;span style=&quot;font-family: anthropic-sans, sans-serif; font-size: 14px; white-space: nowrap; color: rgb(0, 0, 0);&quot;&gt;&lt;b&gt;LinearEquation&lt;/b&gt;&lt;/span&gt;" vertex="1">
-          <mxGeometry height="138" width="260" x="360" y="30" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-23" parent="xk_ureOzqJVbwbZ0qBYr-22" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;" value="-xCoef: float&amp;nbsp;" vertex="1">
-          <mxGeometry height="20" width="260" y="30" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-24" parent="xk_ureOzqJVbwbZ0qBYr-22" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;" value="yCoef: float" vertex="1">
-          <mxGeometry height="20" width="260" y="50" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-25" parent="xk_ureOzqJVbwbZ0qBYr-22" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#808080;whiteSpace=wrap;" value="&lt;span style=&quot;font-family: anthropic-sans, sans-serif; font-size: 13px; text-align: center; white-space: nowrap; color: rgb(0, 0, 0);&quot;&gt;-c: float&lt;/span&gt;" vertex="1">
-          <mxGeometry height="20" width="260" y="70" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-27" parent="xk_ureOzqJVbwbZ0qBYr-22" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;" value="" vertex="1">
-          <mxGeometry height="8" width="260" y="90" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-28" parent="xk_ureOzqJVbwbZ0qBYr-22" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;" value="&lt;span style=&quot;font-family: anthropic-sans, sans-serif; font-size: 13px; text-align: center; white-space: nowrap; color: rgb(0, 0, 0);&quot;&gt;+get_coefficients() : list&amp;lt;float&amp;gt;&lt;/span&gt;" vertex="1">
-          <mxGeometry height="20" width="260" y="98" as="geometry" />
-        </mxCell>
-        <mxCell id="xk_ureOzqJVbwbZ0qBYr-29" parent="xk_ureOzqJVbwbZ0qBYr-22" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;" value="&lt;span style=&quot;font-family: anthropic-sans, sans-serif; font-size: 13px; text-align: center; white-space: nowrap; color: rgb(0, 0, 0);&quot;&gt;+to_string() : str&lt;/span&gt;" vertex="1">
-          <mxGeometry height="20" width="260" y="118" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
