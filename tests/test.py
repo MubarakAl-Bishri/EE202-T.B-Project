@@ -7,7 +7,7 @@
 def my_function(name):
     print("Hello", name)
 
-    unused_variable = 42
+    utnused_variable = 42
 
 
 my_function("World")
