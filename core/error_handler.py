@@ -1,10 +1,8 @@
-from core.enums import ErrorType
+from core import ErrorType
 
 
 class ErrorHandler:
-    def __init__(self) -> None:
-        self._ErrorHistory: str = ""
-        ...
+    def __init__(self) -> None: ...
 
     def translate_exception(self, e: Exception) -> tuple[ErrorType, str]: ...
 

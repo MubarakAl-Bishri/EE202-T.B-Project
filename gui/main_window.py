@@ -1,4 +1,4 @@
-from core.enums import AngleMode, CalculusOperation
+from core import AngleMode, CalculusOperation
 
 
 class GUI:

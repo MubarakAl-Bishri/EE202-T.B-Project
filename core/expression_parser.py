@@ -4,9 +4,7 @@ import sympy
 
 
 class ExpressionParser:
-    def __init__(self) -> None:
-        self._tokens: list[str] = []
-        self._symbol_x: sympy.Symbol = sympy.Symbol("x")
+    def __init__(self) -> None: ...
 
     def add_token(self, token: str) -> None: ...
 

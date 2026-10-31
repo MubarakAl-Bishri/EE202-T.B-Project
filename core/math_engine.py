@@ -1,11 +1,8 @@
-from core.enums import AngleMode
+from .enums import AngleMode
 
 
 class MathEngine:
-    def __init__(self) -> None:
-        self._angle_mode: AngleMode = AngleMode.DEGREE
-        self._memoryVal: float = 0.0
-        self._currentResult: float = 0.0
+    def __init__(self) -> None: ...
 
     def evaluate(self, tokenList: list[str]) -> float: ...
 
