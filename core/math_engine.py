@@ -11,23 +11,20 @@ class MathEngine:
 
     def evaluate(self, tokenList: list[str]) -> float:
         """
-        Purpose: The master coordinator for a calculation. Routes operations to PEMDAS, arithmetic, or trig.
+        Purpose: The master coordinator for a calculation. Routes operations to PEMDAS, basic arithmetic, and trig[cite: 21].
         Inputs: tokenList (list[str]) - The parsed mathematical expression.
-        Outputs: float - The final calculated result.
-        How to Handle: Identify nested brackets first, resolve trigonometric functions, then pass the remaining list to `applyPEMDAS()`.
-        Edge/Base Cases:
-        - Single-token lists (e.g., ["5"]) should simply return 5.0.
+        Outputs: float - The final calculated result[cite: 15].
+        Side Effects: *UPDATED* Updates `self.currentResult` with the final calculated answer before returning it[cite: 19, 22].
+        How to Handle: *UPDATED* Use recursion or a stack to find and evaluate the deepest nested parentheses first. Substitute mathematical constants ('π', 'e') with `math.pi` and `math.e`. Evaluate all unary functions (trig, log, roots) on their adjacent values, pass the flattened list to `applyPEMDAS()`, save the final output to `self.currentResult`, and return the float[cite: 19, 22].
         """
         ...
 
     def applyPEMDAS(self, tokens: list[str]) -> float:
         """
-        Purpose: Enforces the correct mathematical order of operations.
+        Purpose: Enforces the correct mathematical order of operations[cite: 20].
         Inputs: tokens (list[str]) - A bracket-free mathematical expression.
-        Outputs: float - The evaluated result.
-        How to Handle: Scan the list. Perform all multiplication and division first by replacing the operator and neighboring numbers with the result. Then perform addition and subtraction.
-        Edge/Base Cases:
-        - Expressions with implicit multiplication (if your parser allows them) must be handled.
+        Outputs: float - The evaluated result[cite: 15].
+        How to Handle: *UPDATED* Scan the list for Exponents ('^') first and resolve them. Then perform all multiplication and division. Finally, perform addition and subtraction.
         """
         ...
 
@@ -64,5 +61,30 @@ class MathEngine:
         Outputs: float - The calculated result.
         Edge/Base Cases:
         - If `op` is '/' and `b` is 0.0, this MUST raise a `ZeroDivisionError` so the ErrorHandler can intercept it.
+        """
+        ...
+
+    def executeLogExp(self, func: str, val: float) -> float:
+        """
+        Purpose: Evaluates natural logarithms, base-10 logarithms, and exponentials.
+        Inputs:
+            - func (str): The function name ('ln', 'log', 'e^x').
+            - val (float): The numerical input.
+        Outputs: float - The calculated result.
+        Edge/Base Cases:
+        - Logarithms of zero or negative numbers must raise a ValueError/DomainError to be caught by the ErrorHandler.
+        """
+        ...
+
+    def executePowerRoot(self, func: str, val: float) -> float:
+        """
+        Purpose: Evaluates unary powers, roots, and inverse operations.
+        Inputs:
+            - func (str): The function name ('x²', 'x³', '1/x', '√x').
+            - val (float): The numerical input.
+        Outputs: float - The calculated result.
+        Edge/Base Cases:
+        - Square root of a negative number (must raise a DomainError).
+        - 1/x when x is 0 (must raise a ZeroDivisionError).
         """
         ...
