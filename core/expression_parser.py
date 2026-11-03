@@ -13,6 +13,7 @@ class ExpressionParser:
         """Constructor: Initializes the internal state of the parser,
         including an empty token list and any necessary flags for input validation.
         """
+        self.tokens: list[str] = []
         pass
 
     def add_token(self, token: str, cursor_position: int | None = None) -> None:
