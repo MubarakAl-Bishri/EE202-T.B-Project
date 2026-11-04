@@ -16,13 +16,10 @@ class ExpressionParser:
         self.tokens: list[str] = []
         pass
 
-
-
     def add_token(self, token: str, cursor_position: int | None = None) -> None:
 
-         #Handle cursor position
+        # Handle cursor position
         if cursor_position is not None:
-
             display = " ".join(self.tokens)
 
             if cursor_position < 0 or cursor_position > len(display):
@@ -40,8 +37,9 @@ class ExpressionParser:
                 if cursor_position <= end:
                     offset = cursor_position - start
 
-                    if old_token.replace(".", "", 1).isdigit() and (token.isdigit() or token == "."):
-
+                    if old_token.replace(".", "", 1).isdigit() and (
+                        token.isdigit() or token == "."
+                    ):
                         if token == "." and "." in old_token:
                             return
 
@@ -52,15 +50,16 @@ class ExpressionParser:
 
                         self.tokens[i] = new_token
 
-                    elif old_token.replace(".", "", 1).isdigit() and 0 < offset < len(old_token):
-
+                    elif old_token.replace(".", "", 1).isdigit() and 0 < offset < len(
+                        old_token
+                    ):
                         left = old_token[:offset]
                         right = old_token[offset:]
 
                         if right.startswith("."):
                             right = "0" + right
 
-                        self.tokens[i:i+1] = [left, token, right]
+                        self.tokens[i : i + 1] = [left, token, right]
 
                     elif offset == 0:
                         self.tokens.insert(i, token)
@@ -84,10 +83,9 @@ class ExpressionParser:
 
         last_token = self.tokens[-1]
 
-        if token.isdigit() and last_token.replace(".", "").isdigit():
-            self.tokens[-1] += token
-
-        elif token == "." and "." not in last_token and last_token.isdigit():
+        if (token.isdigit() and last_token.replace(".", "").isdigit()) or (
+            token == "." and "." not in last_token and last_token.isdigit()
+        ):
             self.tokens[-1] += token
 
         elif token == "." and "." in last_token:
@@ -98,7 +96,6 @@ class ExpressionParser:
 
         else:
             self.tokens.append(token)
-
 
     def delete_token(self, cursor_position: int | None = None) -> None:
         """
@@ -112,7 +109,62 @@ class ExpressionParser:
         - Handling out-of-bounds cursor indices.
         - Executing a delete when the expression buffer is already empty must be handled safely without crashing the application[cite: 20].
         """
-        pass
+        # Guard clause: empty token list
+        if not self.tokens:
+            return
+
+        display_str = self.display_string
+
+        # Default to deleting from the very end if position is not specified
+        if cursor_position is None:
+            cursor_position = len(display_str)
+
+        # Guard clauses: cursor at start or negative index
+        if cursor_position <= 0:
+            return
+
+        # Clamp out-of-bounds cursor positions to display string boundary
+        if cursor_position > len(display_str):
+            cursor_position = len(display_str)
+
+        target_char_idx = cursor_position - 1
+        current_pos = 0
+
+        for i, token in enumerate(self.tokens):
+            token_start = current_pos
+            token_end = current_pos + len(token)
+
+            # Check if target index lands on this token or the trailing space after it
+            if token_start <= target_char_idx <= token_end:
+                # If landing on the space separator between tokens, target the end of this token
+                rel_idx = (
+                    (len(token) - 1)
+                    if target_char_idx == token_end
+                    else (target_char_idx - token_start)
+                )
+
+                # Check if token is a numeric literal (multi-character or decimal number)
+                if self._is_number(token) and len(token) > 1:
+                    new_token = token[:rel_idx] + token[rel_idx + 1 :]
+                    if new_token and new_token != "-":
+                        self.tokens[i] = new_token
+                    else:
+                        self.tokens.pop(i)
+                else:
+                    # Function block ('sin('), operator ('+'), or single digit -> delete whole token
+                    self.tokens.pop(i)
+                return
+
+            current_pos = token_end + 1  # +1 accounts for the space added by join()
+
+    @staticmethod
+    def _is_number(token: str) -> bool:
+        """Helper to determine if a token is a numeric value."""
+        try:
+            float(token)
+            return True
+        except ValueError:
+            return False
 
     def clear(self) -> None:
         """
@@ -165,12 +217,7 @@ class ExpressionParser:
         Edge/Base Cases:
         - Formatting floating-point numbers to avoid unnecessary trailing zeros on the display (e.g., safely converting "10.0" to "10").
         """
-        if result.is_integer():
-            formatted_result = str(int(result))
-        else:
-            formatted_result = str(result)
-
-        self.tokens = [formatted_result]
+        self.tokens = [str(int(result)) if result.is_integer() else str(result)]
 
     def to_sympy_expr(self) -> sympy.Expr: ...
 
