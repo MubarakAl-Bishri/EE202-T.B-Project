@@ -17,7 +17,17 @@ class ExpressionParser:
         pass
 
     def add_token(self, token: str, cursor_position: int | None = None) -> None:
-
+        """
+        Purpose: Inserts new input at the specified cursor position and groups consecutive digits into whole numbers[cite: 18].
+        Inputs:
+            - token (str): A single character or function string from the GUI.
+            - cursor_position (int, optional): The target insertion index.
+        Outputs: None[cite: 14].
+        Side Effects: Updates the internal list of tokens by inserting or appending the new token.
+        How to Handle: *UPDATED* Explicitly recognize the constants 'π' and 'e' as valid numeric operands, not variables or functions. If inserting adjacent to an existing digit, concatenate them.
+        Edge/Base Cases:
+        - Prevent inserting a decimal point into a number that already has one.
+        """
         # Handle cursor position
         if cursor_position is not None:
             display = " ".join(self.tokens)
@@ -204,10 +214,11 @@ class ExpressionParser:
         How to Handle: Locate the number token at the cursor position. If it starts
         with '-', remove the negative sign; otherwise, prepend '-'.
         Edge/Base Cases:
-        - Triggering when the cursor is on an operator, outside the expression, or
-          the expression is empty does nothing.
+        - Triggering on an empty expression inserts a minus sign for the next number.
+        - Triggering on an operator or outside the expression does nothing.
         """
         if not self.tokens:
+            self.tokens = ["-"]
             return
 
         token_index = None
