@@ -41,7 +41,58 @@ class ExpressionParser:
         - Handling out-of-bounds cursor indices.
         - Executing a delete when the expression buffer is already empty must be handled safely without crashing the application[cite: 20].
         """
-        pass
+        # Guard clause: empty token list
+        if not self.tokens:
+            return
+
+        display_str = self.get_display_string()
+
+        # Default to deleting from the very end if position is not specified
+        if cursor_position is None:
+            cursor_position = len(display_str)
+
+        # Guard clauses: cursor at start or negative index
+        if cursor_position <= 0:
+            return
+
+        # Clamp out-of-bounds cursor positions to display string boundary
+        if cursor_position > len(display_str):
+            cursor_position = len(display_str)
+
+        target_char_idx = cursor_position - 1
+        current_pos = 0
+
+        for i, token in enumerate(self.tokens):
+            token_start = current_pos
+            token_end = current_pos + len(token)
+
+            # Check if target index lands on this token or the trailing space after it
+            if token_start <= target_char_idx <= token_end:
+                # If landing on the space separator between tokens, target the end of this token
+                rel_idx = (len(token) - 1) if target_char_idx == token_end else (target_char_idx - token_start)
+
+                # Check if token is a numeric literal (multi-character or decimal number)
+                if self._is_number(token) and len(token) > 1:
+                    new_token = token[:rel_idx] + token[rel_idx + 1:]
+                    if new_token and new_token != "-":
+                        self.tokens[i] = new_token
+                    else:
+                        self.tokens.pop(i)
+                else:
+                    # Function block ('sin('), operator ('+'), or single digit -> delete whole token
+                    self.tokens.pop(i)
+                return
+
+            current_pos = token_end + 1  # +1 accounts for the space added by join()
+
+    @staticmethod
+    def _is_number(token: str) -> bool:
+        """Helper to determine if a token is a numeric value."""
+        try:
+            float(token)
+            return True
+        except ValueError:
+            return False
 
     def clear(self) -> None:
         """
@@ -60,7 +111,7 @@ class ExpressionParser:
         Side Effects: None
         How to Handle: Use string joining (e.g., `" ".join(self.tokens)`) to format the list for presentation.
         """
-        ...
+        return " ".join(self.tokens)
 
     def get_token_list(self) -> list[str]:
         """
