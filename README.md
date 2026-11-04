@@ -90,5 +90,5 @@ Do not edit `pyproject.toml` manually or use `pip install`. Use the `uv` CLI to 
 * **Add a production package:** `uv add <package_name>` (e.g., `uv add pandas`)
 * **Add a development tool:** `uv add --dev <tool_name>` (e.g., `uv add pytest`)
 * **Remove a package safely:** `uv remove <package_name>`
-#### 3. Managin UI
-* **TO convert from.ui to .py:** `pyuic6 qtDesigner/UI.ui -o gui/UI.py`
+#### 3. Managing UI
+* **Convert the Qt Designer form to Python:** `pyuic6 qt_designer/ui.ui -o gui/ui.py`

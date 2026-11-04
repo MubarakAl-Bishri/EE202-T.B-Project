@@ -22,7 +22,7 @@ from PyQt6.QtWidgets import (
 )
 
 
-class UIRefinements(QObject):
+class UiRefinements(QObject):
     EXPANDED_WIDTH = 260
     COLLAPSED_WIDTH = 72
     AUTO_COLLAPSE_WIDTH = 1180
@@ -403,6 +403,6 @@ class UIRefinements(QObject):
 
 
 def install_ui_refinements(window, ui):
-    controller = UIRefinements(window, ui)
+    controller = UiRefinements(window, ui)
     window._ui_refinements = controller
     return controller

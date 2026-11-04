@@ -10,14 +10,14 @@ from PyQt6.QtWidgets import QAbstractButton, QApplication, QMainWindow  # noqa: 
 from gui import Ui_ScientificCalculatorWindow, install_ui_refinements  # noqa: E402
 
 
-class ManualTestWindow(QMainWindow):
+class ManualWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.ui = Ui_ScientificCalculatorWindow()
         self.ui.setupUi(self)
         self.ui_refinements = install_ui_refinements(self, self.ui)
 
-        stylesheet_path = PROJECT_ROOT / "qtDesigner" / "style.qss"
+        stylesheet_path = PROJECT_ROOT / "qt_designer" / "style.qss"
         self.setStyleSheet(stylesheet_path.read_text(encoding="utf-8"))
         self._log_button_clicks()
 
@@ -34,7 +34,7 @@ class ManualTestWindow(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
-    window = ManualTestWindow()
+    window = ManualWindow()
     window.show()
     return app.exec()
 

@@ -1,4 +1,4 @@
-# Form implementation generated from reading ui file 'qtDesigner/UI.ui'
+# Form implementation generated from reading ui file 'qt_designer/ui.ui'
 #
 # Created by: PyQt6 UI code generator 6.11.0
 #
