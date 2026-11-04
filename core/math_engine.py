@@ -1,4 +1,4 @@
-from .enums import AngleMode
+from core import AngleMode
 
 
 class MathEngine:
