@@ -1,9 +1,9 @@
 from core import AngleMode, CalculusOperation
 
 
-class GUI:
+class CalculatorController:
     """
-    Purpose: The main graphical user interface window for the calculator. which inherits from PyQt's QMainWindow. It serves as the bridge between user interactions and the underlying mathematical engine.
+    Purpose: Bridges user interactions in the calculator UI and the underlying mathematical engine.
     Role: Captures user input, forwards it to the parser, and displays the engine's output.
     It performs no mathematical logic itself.
     """
@@ -65,7 +65,7 @@ class GUI:
         Inputs: mode (AngleMode) - Enum representing DEG or RAD.
         Outputs: None
         Side Effects: Updates the active angle mode state inside the MathEngine.
-        How to Handle: Pass the new mode directly to `self.calc_engine.setAngleMode()`.
+        How to Handle: Pass the new mode directly to `self.calc_engine.set_angle_mode()`.
         """
         pass
 

@@ -29,7 +29,7 @@ class ErrorHandler:
         """
         ...
 
-    def GetHistory(self) -> str:
+    def get_history(self) -> str:
         """
         Purpose: Retrieves a log of previous errors encountered during the session.
         Inputs: None
@@ -37,7 +37,7 @@ class ErrorHandler:
         """
         ...
 
-    def DeleteHistory(self) -> None:
+    def delete_history(self) -> None:
         """
         Purpose: Clears the active error log.
         Inputs/Outputs: None
