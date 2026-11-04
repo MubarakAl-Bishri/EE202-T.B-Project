@@ -28,6 +28,8 @@ class ExpressionParser:
         Edge/Base Cases:
         - Prevent inserting a decimal point into a number that already has one.
         """
+        is_valid_num = token.isdigit() or token in {"π", "e"}
+
         # Handle cursor position
         if cursor_position is not None:
             display = " ".join(self.tokens)
@@ -40,15 +42,12 @@ class ExpressionParser:
             for i, old_token in enumerate(self.tokens):
                 end = start + len(old_token)
 
-                if cursor_position < start:
-                    self.tokens.insert(i, token)
-                    return
-
                 if cursor_position <= end:
                     offset = cursor_position - start
-
-                    if old_token.replace(".", "", 1).isdigit() and (
-                        token.isdigit() or token == "."
+                    if (
+                        old_token.lstrip("-").replace(".", "", 1).isdigit()
+                        and not (old_token.startswith("-") and offset == 0)
+                        and (is_valid_num or token == ".")
                     ):
                         if token == "." and "." in old_token:
                             return
@@ -60,8 +59,8 @@ class ExpressionParser:
 
                         self.tokens[i] = new_token
 
-                    elif old_token.replace(".", "", 1).isdigit() and 0 < offset < len(
-                        old_token
+                    elif old_token.lstrip("-").replace(".", "", 1).isdigit() and (
+                        0 < offset < len(old_token)
                     ):
                         left = old_token[:offset]
                         right = old_token[offset:]
@@ -93,8 +92,8 @@ class ExpressionParser:
 
         last_token = self.tokens[-1]
 
-        if (token.isdigit() and last_token.replace(".", "").isdigit()) or (
-            token == "." and "." not in last_token and last_token.isdigit()
+        if (is_valid_num and last_token.lstrip("-").replace(".", "").isdigit()) or (
+            token == "." and "." not in last_token and last_token.lstrip("-").isdigit()
         ):
             self.tokens[-1] += token
 
@@ -237,19 +236,24 @@ class ExpressionParser:
             return
 
         token = self.tokens[token_index]
-        if token not in {"π", "e", "-π", "-e", "+π", "+e"}:
+        if token not in {"π", "e", "-π", "-e", "+π", "+e", "-"}:
             try:
                 float(token)
             except ValueError:
                 return
 
-        if token.startswith("-"):
+        if token == "-":
+            token = ""
+        elif token.startswith("-"):
             token = token[1:]
         elif token.startswith("+"):
             token = f"-{token[1:]}"
         else:
             token = f"-{token}"
-        self.tokens[token_index] = token
+        if token:
+            self.tokens[token_index] = token
+        else:
+            self.tokens.pop(token_index)
 
     def set_tokens_from_result(self, result: float) -> None:
         """
