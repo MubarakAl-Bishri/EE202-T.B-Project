@@ -171,9 +171,9 @@ class ExpressionParser:
         Purpose: Resets the parser's state.
         Inputs/Outputs: None
         Side Effects: Empties the internal token list.
-        How to Handle: Set the internal list to `[]`.
+        How to Handle: Empty the internal token list.
         """
-        pass
+        self.tokens.clear()
 
     @property
     def display_string(self) -> str:
@@ -201,11 +201,44 @@ class ExpressionParser:
         Inputs: cursor_position (int, optional) - The target index in the expression.
         Outputs: None
         Side Effects: Modifies a specific token inside the internal buffer.
-        How to Handle: Locate the number token closest to or at the cursor position. If it starts with '-', remove the negative sign. If it doesn't, prepend '-'.
+        How to Handle: Locate the number token at the cursor position. If it starts
+        with '-', remove the negative sign; otherwise, prepend '-'.
         Edge/Base Cases:
-        - Triggering when the cursor is on an operator or empty screen (do nothing, or insert a standalone negative sign for the next number).
+        - Triggering when the cursor is on an operator, outside the expression, or
+          the expression is empty does nothing.
         """
-        pass
+        if not self.tokens:
+            return
+
+        token_index = None
+        if cursor_position is None:
+            token_index = len(self.tokens) - 1
+        elif cursor_position >= 0:
+            position = 0
+            for index, token in enumerate(self.tokens):
+                token_end = position + len(token)
+                if position <= cursor_position <= token_end:
+                    token_index = index
+                    break
+                position = token_end + 1
+
+        if token_index is None:
+            return
+
+        token = self.tokens[token_index]
+        if token not in {"π", "e", "-π", "-e", "+π", "+e"}:
+            try:
+                float(token)
+            except ValueError:
+                return
+
+        if token.startswith("-"):
+            token = token[1:]
+        elif token.startswith("+"):
+            token = f"-{token[1:]}"
+        else:
+            token = f"-{token}"
+        self.tokens[token_index] = token
 
     def set_tokens_from_result(self, result: float) -> None:
         """
