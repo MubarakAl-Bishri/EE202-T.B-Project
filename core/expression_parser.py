@@ -16,19 +16,89 @@ class ExpressionParser:
         self.tokens: list[str] = []
         pass
 
+
+
     def add_token(self, token: str, cursor_position: int | None = None) -> None:
-        """
-        Purpose: Inserts new input at the specified cursor position and groups consecutive digits into whole numbers[cite: 18].
-        Inputs:
-            - token (str): A single character or function string from the GUI.
-            - cursor_position (int, optional): The target insertion index.
-        Outputs: None[cite: 14].
-        Side Effects: Updates the internal list of tokens by inserting or appending the new token.
-        How to Handle: *UPDATED* Explicitly recognize the constants 'π' and 'e' as valid numeric operands, not variables or functions. If inserting adjacent to an existing digit, concatenate them.
-        Edge/Base Cases:
-        - Prevent inserting a decimal point into a number that already has one.
-        """
-        pass
+
+         #Handle cursor position
+        if cursor_position is not None:
+
+            display = " ".join(self.tokens)
+
+            if cursor_position < 0 or cursor_position > len(display):
+                return
+
+            start = 0
+
+            for i, old_token in enumerate(self.tokens):
+                end = start + len(old_token)
+
+                if cursor_position < start:
+                    self.tokens.insert(i, token)
+                    return
+
+                if cursor_position <= end:
+                    offset = cursor_position - start
+
+                    if old_token.replace(".", "", 1).isdigit() and (token.isdigit() or token == "."):
+
+                        if token == "." and "." in old_token:
+                            return
+
+                        new_token = old_token[:offset] + token + old_token[offset:]
+
+                        if new_token.startswith("."):
+                            new_token = "0" + new_token
+
+                        self.tokens[i] = new_token
+
+                    elif old_token.replace(".", "", 1).isdigit() and 0 < offset < len(old_token):
+
+                        left = old_token[:offset]
+                        right = old_token[offset:]
+
+                        if right.startswith("."):
+                            right = "0" + right
+
+                        self.tokens[i:i+1] = [left, token, right]
+
+                    elif offset == 0:
+                        self.tokens.insert(i, token)
+
+                    elif offset == len(old_token):
+                        self.tokens.insert(i + 1, token)
+
+                    return
+
+                start = end + 1
+
+            if self.tokens:
+                return
+
+        if self.tokens == []:
+            if token == ".":
+                self.tokens.append("0.")
+            else:
+                self.tokens.append(token)
+            return
+
+        last_token = self.tokens[-1]
+
+        if token.isdigit() and last_token.replace(".", "").isdigit():
+            self.tokens[-1] += token
+
+        elif token == "." and "." not in last_token and last_token.isdigit():
+            self.tokens[-1] += token
+
+        elif token == "." and "." in last_token:
+            return
+
+        elif token == ".":
+            self.tokens.append("0.")
+
+        else:
+            self.tokens.append(token)
+
 
     def delete_token(self, cursor_position: int | None = None) -> None:
         """
@@ -93,7 +163,12 @@ class ExpressionParser:
         Edge/Base Cases:
         - Formatting floating-point numbers to avoid unnecessary trailing zeros on the display (e.g., safely converting "10.0" to "10").
         """
-        pass
+        if result.is_integer():
+            formatted_result = str(int(result))
+        else:
+            formatted_result = str(result)
+
+        self.tokens = [formatted_result]
 
     def to_sympy_expr(self) -> sympy.Expr: ...
 
