@@ -123,7 +123,8 @@ class ExpressionParser:
         """
         pass
 
-    def get_display_string(self) -> str:
+    @property
+    def display_string(self) -> str:
         """
         Purpose: Formats the token list into a readable string for the GUI display.
         Inputs: None
@@ -131,15 +132,16 @@ class ExpressionParser:
         Side Effects: None
         How to Handle: Use string joining (e.g., `" ".join(self.tokens)`) to format the list for presentation.
         """
-        ...
+        return " ".join(self.tokens)
 
-    def get_token_list(self) -> list[str]:
+    @property
+    def token_list(self) -> list[str]:
         """
         Purpose: Returns the finalized, grouped list of components for the MathEngine.
         Inputs: None
         Outputs: list[str] - The internal token list (e.g., ["12", "+", "5"]).
         """
-        ...
+        return self.tokens
 
     def toggle_sign(self, cursor_position: int | None = None) -> None:
         """

@@ -1,0 +1,386 @@
+/* =========================================================
+   GLOBAL
+   ========================================================= */
+
+QMainWindow {
+    background-color: #080F1C;
+}
+
+QWidget {
+    color: #E6EDF7;
+    font-family: "Segoe UI";
+    font-size: 14px;
+}
+
+#centralWidget {
+    background-color: #080F1C;
+}
+
+
+/* =========================================================
+   TITLE BAR
+   ========================================================= */
+
+#titleBar {
+    background-color: #111E30;
+    border: 1px solid #263A54;
+    border-radius: 12px;
+}
+
+#applicationIconLabel {
+    color: #60A5FA;
+    font-size: 24px;
+    font-weight: bold;
+}
+
+#applicationTitleLabel {
+    color: #F1F5F9;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+QToolButton {
+    background-color: transparent;
+    color: #A5B4CC;
+    border: none;
+    border-radius: 6px;
+    font-size: 18px;
+}
+
+QToolButton:hover {
+    background-color: #263A54;
+    color: white;
+}
+
+
+/* =========================================================
+   SIDEBAR
+   ========================================================= */
+
+#sidebarFrame {
+    background-color: #0D1929;
+    border-right: 1px solid #263A54;
+}
+
+#workspaceSectionLabel {
+    color: #94A7C3;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+QPushButton {
+    background-color: #162942;
+    color: #E6EDF7;
+    border: 1px solid #263D59;
+    border-radius: 9px;
+    padding: 10px;
+}
+
+QPushButton:hover {
+    background-color: #203A5B;
+    border: 1px solid #365B85;
+}
+
+QPushButton:pressed {
+    background-color: #193253;
+}
+
+/* Navigation buttons */
+
+#sidebarFrame QPushButton {
+    background-color: transparent;
+    color: #C5D2E5;
+    border: none;
+    border-radius: 9px;
+    text-align: left;
+    padding: 12px;
+    font-size: 15px;
+}
+
+#sidebarFrame QPushButton:hover {
+    background-color: #172B45;
+}
+
+#sidebarFrame QPushButton[activePage="true"] {
+    background-color: #1B4279;
+    color: #FFFFFF;
+    border-left: 4px solid #3B82F6;
+    font-weight: bold;
+}
+
+#projectInfoLabel {
+    color: #A5B4CC;
+    font-size: 13px;
+}
+
+#technologyInfoLabel {
+    color: #94A7C3;
+    font-size: 12px;
+}
+
+#sidebarFooterLine {
+    color: #263A54;
+}
+
+
+/* =========================================================
+   MAIN CONTENT
+   ========================================================= */
+
+#pageTitleLabel {
+    color: #F1F5F9;
+    font-size: 34px;
+    font-weight: bold;
+}
+
+#pageSubtitleLabel {
+    color: #94A7C3;
+    font-size: 16px;
+}
+
+#conceptBadgeLabel {
+    background-color: #19365C;
+    color: #60A5FA;
+    border-radius: 16px;
+    padding: 7px 16px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+#angleModeLabel {
+    color: #94A7C3;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+
+/* =========================================================
+   ANGLE MODE
+   ========================================================= */
+
+#angleModeButtonsContainer {
+    background-color: #111E30;
+    border: 1px solid #263A54;
+    border-radius: 12px;
+}
+
+#degreesButton,
+#radiansButton {
+    min-width: 65px;
+    min-height: 34px;
+    border: none;
+    background-color: transparent;
+    color: #94A7C3;
+    font-weight: bold;
+}
+
+#degreesButton {
+    background-color: #1763D9;
+    color: white;
+    border-radius: 9px;
+}
+
+#degreesButton:hover,
+#radiansButton:hover {
+    background-color: #24518D;
+    color: white;
+}
+
+
+/* =========================================================
+   CLEAR AND BACKSPACE
+   ========================================================= */
+
+#clearButton,
+#backspaceButton {
+    background-color: #172B45;
+    border: 1px solid #263D59;
+    font-weight: bold;
+    min-height: 32px;
+}
+
+#clearButton:hover,
+#backspaceButton:hover {
+    background-color: #203A5B;
+}
+
+
+/* =========================================================
+   EXPRESSION DISPLAY
+   ========================================================= */
+
+#displayFrame {
+    background-color: #080E19;
+    border: 1px solid #30445F;
+    border-radius: 16px;
+}
+
+#expressionCaptionLabel {
+    color: #94A7C3;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+#expressionInput {
+    background-color: transparent;
+    color: #F1F5F9;
+    border: none;
+    font-family: "Consolas";
+    font-size: 26px;
+    selection-background-color: #2563EB;
+    padding: 4px;
+}
+
+#displaySeparator {
+    background-color: #263A54;
+    max-height: 1px;
+    border: none;
+}
+
+#resultLabel {
+    color: #60A5FA;
+    font-size: 34px;
+    font-weight: bold;
+    padding: 2px;
+}
+
+
+/* =========================================================
+   CALCULATOR KEYPAD
+   ========================================================= */
+
+QPushButton[keypadButton="true"] {
+    background-color: #162941;
+    color: #F1F5F9;
+    border: 1px solid #263B57;
+    border-radius: 8px;
+    font-size: 17px;
+    min-height: 38px;
+    padding: 6px;
+}
+
+QPushButton[keypadButton="true"]:hover {
+    background-color: #203A5B;
+    border: 1px solid #3B82F6;
+}
+
+QPushButton[keypadButton="true"]:pressed {
+    background-color: #244B79;
+}
+
+/* Arithmetic operators */
+
+#divideButton,
+#multiplyButton,
+#subtractButton,
+#addButton {
+    background-color: #1B3B62;
+    color: #E6EDF7;
+    font-weight: bold;
+}
+
+#divideButton:hover,
+#multiplyButton:hover,
+#subtractButton:hover,
+#addButton:hover {
+    background-color: #24518D;
+}
+
+/* Equals */
+
+#equalsButton {
+    background-color: #1763D9;
+    color: white;
+    font-size: 20px;
+    font-weight: bold;
+    border: none;
+}
+
+#equalsButton:hover {
+    background-color: #2878F0;
+}
+
+#equalsButton:pressed {
+    background-color: #124EB0;
+}
+
+#sidebarToggleButton {
+    color: #dce8f7;
+    background-color: #172b45;
+    border: 1px solid #294766;
+    border-radius: 9px;
+    padding: 8px 10px;
+    text-align: left;
+    font-weight: 600;
+}
+#sidebarToggleButton:hover { background-color: #203c5d; }
+#degreesButton, #radiansButton {
+    min-width: 0;
+    border-radius: 8px;
+    padding: 8px 14px;
+}
+#degreesButton:checked, #radiansButton:checked {
+    color: #ffffff;
+    background-color: #2676d2;
+    border: 1px solid #398de9;
+}
+#degreesButton:!checked, #radiansButton:!checked {
+    background-color: #172b45;
+    border: 1px solid #294766;
+}
+
+/* Workspace pages and responsive navigation additions */
+#homeHeading {
+    color: #E8EEF8;
+    font-size: 24px;
+    font-weight: 700;
+    padding: 4px 2px;
+}
+#homeDescription, #placeholderPageDescription {
+    color: #A8B4C7;
+    font-size: 13px;
+}
+QPushButton#workspaceHomeCard {
+    background-color: #17243A;
+    border: 1px solid #2B405F;
+    border-radius: 12px;
+    color: #E8EEF8;
+    text-align: left;
+    padding: 18px;
+    font-size: 14px;
+    font-weight: 600;
+}
+QPushButton#workspaceHomeCard:hover {
+    background-color: #203451;
+    border-color: #4A79B8;
+}
+QLabel#placeholderPageTitle {
+    color: #E8EEF8;
+    font-size: 28px;
+    font-weight: 700;
+}
+QLabel#comingSoonLabel {
+    color: #68A5F5;
+    font-size: 18px;
+    font-weight: 600;
+    padding: 10px;
+}
+QPushButton[activePage="true"] {
+    background-color: #234B78;
+    border: 1px solid #3B82C4;
+    color: #FFFFFF;
+    font-weight: bold;
+}
+QScrollArea#workspaceScrollArea {
+    background: transparent;
+    border: none;
+}
+QStackedWidget#workspacePageStack,
+QWidget#calculatorPage,
+QWidget#homePage,
+QWidget#linear_solverPage,
+QWidget#system_solverPage,
+QWidget#function_plotterPage,
+QWidget#calculus_enginePage {
+    background: transparent;
+}

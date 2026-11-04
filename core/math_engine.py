@@ -1,4 +1,4 @@
-from .enums import AngleMode
+from core import AngleMode
 
 
 class MathEngine:
@@ -9,17 +9,17 @@ class MathEngine:
 
     def __init__(self) -> None: ...
 
-    def evaluate(self, tokenList: list[str]) -> float:
+    def evaluate(self, token_list: list[str]) -> float:
         """
         Purpose: The master coordinator for a calculation. Routes operations to PEMDAS, basic arithmetic, and trig[cite: 21].
-        Inputs: tokenList (list[str]) - The parsed mathematical expression.
+        Inputs: token_list (list[str]) - The parsed mathematical expression.
         Outputs: float - The final calculated result[cite: 15].
-        Side Effects: *UPDATED* Updates `self.currentResult` with the final calculated answer before returning it[cite: 19, 22].
-        How to Handle: *UPDATED* Use recursion or a stack to find and evaluate the deepest nested parentheses first. Substitute mathematical constants ('π', 'e') with `math.pi` and `math.e`. Evaluate all unary functions (trig, log, roots) on their adjacent values, pass the flattened list to `applyPEMDAS()`, save the final output to `self.currentResult`, and return the float[cite: 19, 22].
+        Side Effects: *UPDATED* Updates `self.current_result` with the final calculated answer before returning it[cite: 19, 22].
+        How to Handle: *UPDATED* Use recursion or a stack to find and evaluate the deepest nested parentheses first. Substitute mathematical constants ('π', 'e') with `math.pi` and `math.e`. Evaluate all unary functions (trig, log, roots) on their adjacent values, pass the flattened list to `apply_pemdas()`, save the final output to `self.current_result`, and return the float[cite: 19, 22].
         """
         ...
 
-    def applyPEMDAS(self, tokens: list[str]) -> float:
+    def apply_pemdas(self, tokens: list[str]) -> float:
         """
         Purpose: Enforces the correct mathematical order of operations[cite: 20].
         Inputs: tokens (list[str]) - A bracket-free mathematical expression.
@@ -28,7 +28,7 @@ class MathEngine:
         """
         ...
 
-    def setAngleMode(self, mode: AngleMode) -> None:
+    def set_angle_mode(self, mode: AngleMode) -> None:
         """
         Purpose: Updates the engine's trigonometric calculation mode.
         Inputs: mode (AngleMode) - DEG or RAD.
@@ -37,7 +37,7 @@ class MathEngine:
         """
         pass
 
-    def executeTrig(self, func: str, val: float) -> float:
+    def execute_trig(self, func: str, val: float) -> float:
         """
         Purpose: Calculates sine, cosine, tangent, and their inverses.
         Inputs:
@@ -51,7 +51,7 @@ class MathEngine:
         """
         ...
 
-    def executeArithmetic(self, op: str, a: float, b: float) -> float:
+    def execute_arithmetic(self, op: str, a: float, b: float) -> float:
         """
         Purpose: Handles standard binary operations.
         Inputs:
@@ -64,7 +64,7 @@ class MathEngine:
         """
         ...
 
-    def executeLogExp(self, func: str, val: float) -> float:
+    def execute_log_exp(self, func: str, val: float) -> float:
         """
         Purpose: Evaluates natural logarithms, base-10 logarithms, and exponentials.
         Inputs:
@@ -76,7 +76,7 @@ class MathEngine:
         """
         ...
 
-    def executePowerRoot(self, func: str, val: float) -> float:
+    def execute_power_root(self, func: str, val: float) -> float:
         """
         Purpose: Evaluates unary powers, roots, and inverse operations.
         Inputs:
