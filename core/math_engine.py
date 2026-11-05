@@ -367,7 +367,17 @@ class MathEngine:
         Edge/Base Cases:
         - Logarithms of zero or negative numbers must raise a ValueError/DomainError to be caught by the ErrorHandler.
         """
-        ...
+        if func in ("ln", "log") and val <= 0:
+            raise ValueError("Domain error: Logarithm of zero or negative number")
+            
+        if func == "ln":
+            return math.log(val)
+        elif func == "log":
+            return math.log10(val)
+        elif func == "e^x":
+            return math.exp(val)
+            
+        raise ValueError("Invalid operation")
 
     def execute_power_root(self, func: str, val: float) -> float:
         """
@@ -380,4 +390,17 @@ class MathEngine:
         - Square root of a negative number (must raise a DomainError).
         - 1/x when x is 0 (must raise a ZeroDivisionError).
         """
-        ...
+        if func == "x²":
+            return val ** 2
+        elif func == "x³":
+            return val ** 3
+        elif func == "1/x":
+            if val == 0:
+                raise ZeroDivisionError("Cannot divide by zero")
+            return 1 / val
+        elif func == "√x":
+            if val < 0:
+                raise ValueError("Domain error: Square root of a negative number")
+            return math.sqrt(val)
+            
+        raise ValueError("Invalid operation")
