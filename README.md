@@ -5,7 +5,7 @@
 - Mohammad Almenhali (fixed)
 - Naeif
 - Meshal Saud Alharbi
-- abalrahmaaan
+- Abdulrahman Almalki
 
 ## 🛠️ Code Quality & Dependency Management
 
