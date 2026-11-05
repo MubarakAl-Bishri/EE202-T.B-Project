@@ -286,7 +286,7 @@ class MathEngine:
         Outputs: None
         Side Effects: Updates the internal `self.angle_mode` variable.
         """
-        pass
+        self.angle_mode = mode
 
     def execute_trig(self, func: str, val: float) -> float:
         """
@@ -300,7 +300,34 @@ class MathEngine:
         - Tan(90) in degrees (undefined).
         - Domain errors for inverse trig functions (e.g., asin(2)).
         """
-        ...
+        if func in {"sin", "cos", "tan"}:
+            angle = math.radians(val) if self.angle_mode == AngleMode.DEGREE else val
+
+            if func == "sin":
+                return math.sin(angle)
+            if func == "cos":
+                return math.cos(angle)
+
+            if abs(math.cos(angle)) < 1e-12:
+                raise ValueError("tan is undefined")
+            return math.tan(angle)
+
+        if func in {"asin", "acos", "atan"}:
+            if func in {"asin", "acos"} and not -1 <= val <= 1:
+                raise ValueError("Invalid input")
+
+            if func == "asin":
+                result = math.asin(val)
+            elif func == "acos":
+                result = math.acos(val)
+            else:
+                result = math.atan(val)
+
+            if self.angle_mode == AngleMode.DEGREE:
+                result = math.degrees(result)
+            return result
+
+        raise ValueError("Invalid operation")
 
     def execute_arithmetic(self, op: str, a: float, b: float) -> float:
         """

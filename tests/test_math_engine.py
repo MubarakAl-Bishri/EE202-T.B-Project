@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from core import ExpressionParser, MathEngine
+from core import AngleMode, ExpressionParser, MathEngine
 
 
 class TestMathEngine(unittest.TestCase):
@@ -33,6 +33,67 @@ class TestMathEngine(unittest.TestCase):
     def test_evaluate_replaces_constants(self) -> None:
         self.assertAlmostEqual(self.engine.evaluate(["π", "*", "2"]), math.tau)
         self.assertAlmostEqual(self.engine.evaluate(["e", "^", "1"]), math.e)
+
+    def test_execute_trig_respects_degree_mode(self) -> None:
+        self.assertAlmostEqual(self.engine.execute_trig("sin", 30), 0.5)
+        self.assertAlmostEqual(self.engine.execute_trig("cos", 60), 0.5)
+        self.assertAlmostEqual(self.engine.execute_trig("tan", 45), 1.0, places=12)
+
+    def test_execute_trig_respects_radian_mode(self) -> None:
+        self.engine.set_angle_mode(AngleMode.RADIAN)
+
+        self.assertAlmostEqual(self.engine.execute_trig("sin", math.pi / 6), 0.5)
+        self.assertAlmostEqual(self.engine.execute_trig("cos", math.pi / 3), 0.5)
+        self.assertAlmostEqual(
+            self.engine.execute_trig("tan", math.pi / 4), 1.0, places=12
+        )
+
+    def test_execute_inverse_trig_respects_angle_mode(self) -> None:
+        self.assertAlmostEqual(self.engine.execute_trig("asin", 0.5), 30)
+        self.assertAlmostEqual(self.engine.execute_trig("acos", 0.5), 60)
+        self.assertAlmostEqual(self.engine.execute_trig("atan", 1), 45)
+
+        self.engine.set_angle_mode(AngleMode.RADIAN)
+        self.assertAlmostEqual(self.engine.execute_trig("asin", 0.5), math.pi / 6)
+        self.assertAlmostEqual(self.engine.execute_trig("acos", 0.5), math.pi / 3)
+        self.assertAlmostEqual(self.engine.execute_trig("atan", 1), math.pi / 4)
+
+    def test_execute_trig_rejects_undefined_or_invalid_inputs(self) -> None:
+        with self.assertRaisesRegex(ValueError, "tan is undefined"):
+            self.engine.execute_trig("tan", 90)
+
+        for operation in ("asin", "acos"):
+            with (
+                self.subTest(operation=operation),
+                self.assertRaisesRegex(ValueError, "Invalid input"),
+            ):
+                self.engine.execute_trig(operation, 2)
+
+        with self.assertRaisesRegex(ValueError, "Invalid operation"):
+            self.engine.execute_trig("sec", 0)
+
+    def test_execute_arithmetic_handles_supported_operations(self) -> None:
+        cases = [
+            ("+", 5.0),
+            ("-", -1.0),
+            ("*", 6.0),
+            ("/", 2 / 3),
+        ]
+
+        for operation, expected in cases:
+            with self.subTest(operation=operation):
+                self.assertEqual(
+                    self.engine.execute_arithmetic(operation, 2, 3), expected
+                )
+
+    def test_execute_arithmetic_rejects_zero_division_and_unknown_operations(
+        self,
+    ) -> None:
+        with self.assertRaises(ZeroDivisionError):
+            self.engine.execute_arithmetic("/", 1, 0)
+
+        with self.assertRaisesRegex(ValueError, "Unsupported operator"):
+            self.engine.execute_arithmetic("%", 5, 2)
 
     def test_evaluate_supports_implicit_multiplication(self) -> None:
         cases = [
