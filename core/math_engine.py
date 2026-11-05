@@ -1,7 +1,7 @@
 import math
 import re
 
-from core import AngleMode
+from core.enums import AngleMode, MathFunction
 
 
 class MathEngine:
@@ -40,23 +40,7 @@ class MathEngine:
 
         # Normalize function tokens.
         # ExpressionParser may provide "sin(" as one token.
-        functions = {
-            "sin",
-            "cos",
-            "tan",
-            "asin",
-            "acos",
-            "atan",
-            "ln",
-            "log",
-            "e^x",
-            "sqrt",
-            "√",
-            "√x",
-            "x²",
-            "x³",
-            "1/x",
-        }
+        functions = {function.value for function in MathFunction}
 
         normalized = []
 
@@ -111,17 +95,27 @@ class MathEngine:
             if function_index >= 0 and tokens[function_index] in functions:
                 function = tokens[function_index]
 
-                if function in {"sin", "cos", "tan", "asin", "acos", "atan"}:
+                function = MathFunction(function)
+
+                if function in {
+                    MathFunction.SIN,
+                    MathFunction.COS,
+                    MathFunction.TAN,
+                    MathFunction.ASIN,
+                    MathFunction.ACOS,
+                    MathFunction.ATAN,
+                }:
                     result = self.execute_trig(function, inner_result)
 
-                elif function in {"ln", "log", "e^x"}:
+                elif function in {
+                    MathFunction.LN,
+                    MathFunction.LOG,
+                    MathFunction.EXPONENTIAL,
+                }:
                     result = self.execute_log_exp(function, inner_result)
 
                 else:
-                    power_function = (
-                        "√x" if function in {"sqrt", "√", "√x"} else function
-                    )
-                    result = self.execute_power_root(power_function, inner_result)
+                    result = self.execute_power_root(function, inner_result)
 
                 # Replace function and parentheses with the result.
                 tokens[function_index : close_index + 1] = [str(result)]
@@ -288,11 +282,11 @@ class MathEngine:
         """
         self.angle_mode = mode
 
-    def execute_trig(self, func: str, val: float) -> float:
+    def execute_trig(self, func: MathFunction, val: float) -> float:
         """
         Purpose: Calculates sine, cosine, tangent, and their inverses.
         Inputs:
-            - func (str): The trigonometric function name (e.g., 'sin').
+            - func (MathFunction): The trigonometric function to evaluate.
             - val (float): The numerical input.
         Outputs: float - The evaluated trig result.
         How to Handle: Check `self.angle_mode`. If DEG, convert `val` to radians using `math.radians()` before calling Python's `math.sin()` or `math.cos()`.
@@ -300,25 +294,25 @@ class MathEngine:
         - Tan(90) in degrees (undefined).
         - Domain errors for inverse trig functions (e.g., asin(2)).
         """
-        if func in {"sin", "cos", "tan"}:
+        if func in {MathFunction.SIN, MathFunction.COS, MathFunction.TAN}:
             angle = math.radians(val) if self.angle_mode == AngleMode.DEGREE else val
 
-            if func == "sin":
+            if func == MathFunction.SIN:
                 return math.sin(angle)
-            if func == "cos":
+            if func == MathFunction.COS:
                 return math.cos(angle)
 
             if abs(math.cos(angle)) < 1e-12:
                 raise ValueError("tan is undefined")
             return math.tan(angle)
 
-        if func in {"asin", "acos", "atan"}:
-            if func in {"asin", "acos"} and not -1 <= val <= 1:
+        if func in {MathFunction.ASIN, MathFunction.ACOS, MathFunction.ATAN}:
+            if func in {MathFunction.ASIN, MathFunction.ACOS} and not -1 <= val <= 1:
                 raise ValueError("Invalid input")
 
-            if func == "asin":
+            if func == MathFunction.ASIN:
                 result = math.asin(val)
-            elif func == "acos":
+            elif func == MathFunction.ACOS:
                 result = math.acos(val)
             else:
                 result = math.atan(val)
@@ -357,50 +351,54 @@ class MathEngine:
         else:
             raise ValueError(f"Unsupported operator: {op}")
 
-    def execute_log_exp(self, func: str, val: float) -> float:
+    def execute_log_exp(self, func: MathFunction, val: float) -> float:
         """
         Purpose: Evaluates natural logarithms, base-10 logarithms, and exponentials.
         Inputs:
-            - func (str): The function name ('ln', 'log', 'e^x').
+            - func (MathFunction): The logarithmic or exponential function.
             - val (float): The numerical input.
         Outputs: float - The calculated result.
         Edge/Base Cases:
         - Logarithms of zero or negative numbers must raise a ValueError/DomainError to be caught by the ErrorHandler.
         """
-        if func in ("ln", "log") and val <= 0:
+        if func in {MathFunction.LN, MathFunction.LOG} and val <= 0:
             raise ValueError("Domain error: Logarithm of zero or negative number")
-            
-        if func == "ln":
+
+        if func == MathFunction.LN:
             return math.log(val)
-        elif func == "log":
+        elif func == MathFunction.LOG:
             return math.log10(val)
-        elif func == "e^x":
+        elif func == MathFunction.EXPONENTIAL:
             return math.exp(val)
-            
+
         raise ValueError("Invalid operation")
 
-    def execute_power_root(self, func: str, val: float) -> float:
+    def execute_power_root(self, func: MathFunction, val: float) -> float:
         """
         Purpose: Evaluates unary powers, roots, and inverse operations.
         Inputs:
-            - func (str): The function name ('x²', 'x³', '1/x', '√x').
+            - func (MathFunction): The power, root, or reciprocal function.
             - val (float): The numerical input.
         Outputs: float - The calculated result.
         Edge/Base Cases:
         - Square root of a negative number (must raise a DomainError).
         - 1/x when x is 0 (must raise a ZeroDivisionError).
         """
-        if func == "x²":
-            return val ** 2
-        elif func == "x³":
-            return val ** 3
-        elif func == "1/x":
+        if func == MathFunction.SQUARE:
+            return val**2
+        elif func == MathFunction.CUBE:
+            return val**3
+        elif func == MathFunction.RECIPROCAL:
             if val == 0:
                 raise ZeroDivisionError("Cannot divide by zero")
             return 1 / val
-        elif func == "√x":
+        elif func in {
+            MathFunction.SQRT,
+            MathFunction.ROOT_SYMBOL,
+            MathFunction.ROOT_X,
+        }:
             if val < 0:
                 raise ValueError("Domain error: Square root of a negative number")
             return math.sqrt(val)
-            
+
         raise ValueError("Invalid operation")

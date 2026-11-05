@@ -1,4 +1,4 @@
-from .enums import AngleMode, CalculusOperation, ErrorType
+from .enums import AngleMode, CalculusOperation, ErrorType, MathFunction
 from .error_handler import ErrorHandler
 from .expression_parser import ExpressionParser
 from .math_engine import MathEngine
@@ -10,4 +10,5 @@ __all__ = [
     "ErrorType",
     "ExpressionParser",
     "MathEngine",
+    "MathFunction",
 ]

@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from core import AngleMode, ExpressionParser, MathEngine
+from core import AngleMode, ExpressionParser, MathEngine, MathFunction
 
 
 class TestMathEngine(unittest.TestCase):
@@ -35,34 +35,46 @@ class TestMathEngine(unittest.TestCase):
         self.assertAlmostEqual(self.engine.evaluate(["e", "^", "1"]), math.e)
 
     def test_execute_trig_respects_degree_mode(self) -> None:
-        self.assertAlmostEqual(self.engine.execute_trig("sin", 30), 0.5)
-        self.assertAlmostEqual(self.engine.execute_trig("cos", 60), 0.5)
-        self.assertAlmostEqual(self.engine.execute_trig("tan", 45), 1.0, places=12)
+        self.assertAlmostEqual(self.engine.execute_trig(MathFunction.SIN, 30), 0.5)
+        self.assertAlmostEqual(self.engine.execute_trig(MathFunction.COS, 60), 0.5)
+        self.assertAlmostEqual(
+            self.engine.execute_trig(MathFunction.TAN, 45), 1.0, places=12
+        )
 
     def test_execute_trig_respects_radian_mode(self) -> None:
         self.engine.set_angle_mode(AngleMode.RADIAN)
 
-        self.assertAlmostEqual(self.engine.execute_trig("sin", math.pi / 6), 0.5)
-        self.assertAlmostEqual(self.engine.execute_trig("cos", math.pi / 3), 0.5)
         self.assertAlmostEqual(
-            self.engine.execute_trig("tan", math.pi / 4), 1.0, places=12
+            self.engine.execute_trig(MathFunction.SIN, math.pi / 6), 0.5
+        )
+        self.assertAlmostEqual(
+            self.engine.execute_trig(MathFunction.COS, math.pi / 3), 0.5
+        )
+        self.assertAlmostEqual(
+            self.engine.execute_trig(MathFunction.TAN, math.pi / 4), 1.0, places=12
         )
 
     def test_execute_inverse_trig_respects_angle_mode(self) -> None:
-        self.assertAlmostEqual(self.engine.execute_trig("asin", 0.5), 30)
-        self.assertAlmostEqual(self.engine.execute_trig("acos", 0.5), 60)
-        self.assertAlmostEqual(self.engine.execute_trig("atan", 1), 45)
+        self.assertAlmostEqual(self.engine.execute_trig(MathFunction.ASIN, 0.5), 30)
+        self.assertAlmostEqual(self.engine.execute_trig(MathFunction.ACOS, 0.5), 60)
+        self.assertAlmostEqual(self.engine.execute_trig(MathFunction.ATAN, 1), 45)
 
         self.engine.set_angle_mode(AngleMode.RADIAN)
-        self.assertAlmostEqual(self.engine.execute_trig("asin", 0.5), math.pi / 6)
-        self.assertAlmostEqual(self.engine.execute_trig("acos", 0.5), math.pi / 3)
-        self.assertAlmostEqual(self.engine.execute_trig("atan", 1), math.pi / 4)
+        self.assertAlmostEqual(
+            self.engine.execute_trig(MathFunction.ASIN, 0.5), math.pi / 6
+        )
+        self.assertAlmostEqual(
+            self.engine.execute_trig(MathFunction.ACOS, 0.5), math.pi / 3
+        )
+        self.assertAlmostEqual(
+            self.engine.execute_trig(MathFunction.ATAN, 1), math.pi / 4
+        )
 
     def test_execute_trig_rejects_undefined_or_invalid_inputs(self) -> None:
         with self.assertRaisesRegex(ValueError, "tan is undefined"):
-            self.engine.execute_trig("tan", 90)
+            self.engine.execute_trig(MathFunction.TAN, 90)
 
-        for operation in ("asin", "acos"):
+        for operation in (MathFunction.ASIN, MathFunction.ACOS):
             with (
                 self.subTest(operation=operation),
                 self.assertRaisesRegex(ValueError, "Invalid input"),
@@ -70,7 +82,40 @@ class TestMathEngine(unittest.TestCase):
                 self.engine.execute_trig(operation, 2)
 
         with self.assertRaisesRegex(ValueError, "Invalid operation"):
-            self.engine.execute_trig("sec", 0)
+            self.engine.execute_trig(MathFunction.LOG, 0)
+
+    def test_evaluate_dispatches_supported_math_functions(self) -> None:
+        cases = [
+            (["sin(", "30", ")"], 0.5),
+            (["asin(", "0.5", ")"], 30.0),
+            (["ln(", "e", ")"], 1.0),
+            (["log(", "100", ")"], 2.0),
+            (["e^x(", "1", ")"], math.e),
+            (["sqrt(", "9", ")"], 3.0),
+            (["√(", "9", ")"], 3.0),
+            (["√x(", "9", ")"], 3.0),
+            (["x²(", "3", ")"], 9.0),
+            (["x³(", "2", ")"], 8.0),
+            (["1/x(", "4", ")"], 0.25),
+        ]
+
+        for tokens, expected in cases:
+            with self.subTest(tokens=tokens):
+                self.assertAlmostEqual(self.engine.evaluate(tokens), expected)
+
+    def test_evaluate_rejects_invalid_logarithm_and_square_root_domains(self) -> None:
+        cases = [
+            (["ln(", "0", ")"], "Logarithm"),
+            (["log(", "-1", ")"], "Logarithm"),
+            (["sqrt(", "-1", ")"], "Square root"),
+        ]
+
+        for tokens, message in cases:
+            with (
+                self.subTest(tokens=tokens),
+                self.assertRaisesRegex(ValueError, message),
+            ):
+                self.engine.evaluate(tokens)
 
     def test_execute_arithmetic_handles_supported_operations(self) -> None:
         cases = [
