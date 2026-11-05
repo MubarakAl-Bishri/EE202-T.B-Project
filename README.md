@@ -92,3 +92,7 @@ Do not edit `pyproject.toml` manually or use `pip install`. Use the `uv` CLI to 
 * **Remove a package safely:** `uv remove <package_name>`
 #### 3. Managing UI
 * **Convert the Qt Designer form to Python:** `pyuic6 qt_designer/ui.ui -o gui/ui.py`
+
+### 🚧 Future Work
+
+- Add custom physical-keyboard input for the calculator expression field. The field is currently read-only so expressions can only be entered with the on-screen controls; re-enable keyboard text entry after keyboard input is connected to the expression parser.

@@ -1,4 +1,10 @@
-from core import AngleMode, CalculusOperation
+from core import (
+    AngleMode,
+    CalculusOperation,
+    ErrorHandler,
+    ExpressionParser,
+    MathEngine,
+)
 
 
 class CalculatorController:
@@ -9,16 +15,17 @@ class CalculatorController:
     """
 
     def __init__(self) -> None:
-        # Checkpoint 3+ classes are typed as strings here to avoid import errors
-        # self._parser: ExpressionParser
-        # self._math_engine: MathEngine
-        # self._calc_engine: 'Calculus'
-        # self._solver: 'SystemSolver'
-        # self._plotter: 'GraphPlotter'
-        # self._error_handler: ErrorHandler
-        pass
+        self.parser = ExpressionParser()  # Initialize the parser instance
+        self.calc_engine = MathEngine()  # Initialize the math engine instance
+        self.error_handler = ErrorHandler()  # Initialize the error handler instance
 
     def init_ui(self) -> None:
+        """
+        Purpose: Sets up the initial state of the calculator's GUI.
+        Inputs/Outputs: None
+        Side Effects: Prepares the display and buttons for user interaction.
+        How to Handle: This method should be called after the GUI components are created but before the user interacts with them.
+        """
         pass
 
     def on_token_button_clicked(
