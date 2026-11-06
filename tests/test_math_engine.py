@@ -63,6 +63,30 @@ class TestMathEngine(unittest.TestCase):
         self.assertEqual(self.engine.evaluate(["sin(", "π", ")"]), 0.0)
         self.assertEqual(self.engine.current_result, 0.0)
 
+    def test_evaluate_rejects_division_by_sine_of_pi_in_radian_mode(self) -> None:
+        self.engine.set_angle_mode(AngleMode.RADIAN)
+
+        with self.assertRaises(ZeroDivisionError):
+            self.engine.evaluate(
+                [
+                    "(",
+                    "5",
+                    "(",
+                    "7",
+                    ")",
+                    "-",
+                    "3",
+                    "sin(",
+                    "π",
+                    ")",
+                    ")",
+                    "/",
+                    "sin(",
+                    "π",
+                    ")",
+                ]
+            )
+
     def test_execute_inverse_trig_respects_angle_mode(self) -> None:
         self.assertAlmostEqual(self.engine.execute_trig(MathFunction.ASIN, 0.5), 30)
         self.assertAlmostEqual(self.engine.execute_trig(MathFunction.ACOS, 0.5), 60)

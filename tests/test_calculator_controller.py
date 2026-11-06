@@ -349,6 +349,32 @@ class TestCalculatorController(unittest.TestCase):
         self.assertEqual(self.ui.resultLabel.text(), "Cannot divide by zero.")
         self.assertTrue(self.ui.resultLabel.property("error"))
 
+    def test_division_by_sine_of_pi_shows_error_in_radian_mode(self) -> None:
+        self.controller.on_angle_mode_toggled(AngleMode.RADIAN)
+        for token in (
+            "(",
+            "5",
+            "(",
+            "7",
+            ")",
+            "-",
+            "3",
+            "sin(",
+            "π",
+            ")",
+            ")",
+            "/",
+            "sin(",
+            "π",
+            ")",
+        ):
+            self.controller.on_token_button_clicked(token)
+
+        self.controller.on_calculate_clicked()
+
+        self.assertEqual(self.ui.resultLabel.text(), "Cannot divide by zero.")
+        self.assertTrue(self.ui.resultLabel.property("error"))
+
     def test_empty_expression_shows_validation_message(self) -> None:
         self.controller.on_calculate_clicked()
 

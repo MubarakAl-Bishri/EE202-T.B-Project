@@ -302,13 +302,14 @@ class MathEngine:
             angle = math.radians(val) if self.angle_mode == AngleMode.DEGREE else val
 
             if func == MathFunction.SIN:
-                return math.sin(angle)
-            if func == MathFunction.COS:
-                return math.cos(angle)
-
-            if abs(math.cos(angle)) < 1e-12:
-                raise ValueError("tan is undefined")
-            return math.tan(angle)
+                result = math.sin(angle)
+            elif func == MathFunction.COS:
+                result = math.cos(angle)
+            else:
+                if abs(math.cos(angle)) < self.RESULT_EPSILON:
+                    raise ValueError("tan is undefined")
+                result = math.tan(angle)
+            return 0.0 if abs(result) <= self.RESULT_EPSILON else result
 
         if func in {MathFunction.ASIN, MathFunction.ACOS, MathFunction.ATAN}:
             if func in {MathFunction.ASIN, MathFunction.ACOS} and not -1 <= val <= 1:
