@@ -81,12 +81,13 @@ uv run python main.py
 Select **Calculator** from the navigation to open the calculator. Enter
 expressions with the on-screen keypad. Use **DEG/RAD** to change the angle mode,
 or the physical keyboard while the window is active: digits and `+`, `-`, `/`,
-**Shift+8** (`*`), and **Shift+6** (`^`) enter expression tokens; **←/→** move
-the cursor; **Enter** or **Space** calculate. **⌫** deletes at the cursor, **C**
-clears, and **Ctrl/Command+A** followed by **Backspace/Delete** clears the full
-expression. **=** evaluates. The expression remains available after evaluation:
-pressing **=**, **Enter**, or **Space** again recalculates it in the current
-angle mode, and further input edits or extends the existing expression.
+parentheses, **Shift+8** (`*`), **Shift+6** (`^`), **Shift+9** (`(`), and
+**Shift+0** (`)`) enter expression tokens; **←/→** move the cursor; **Enter** or
+**Space** calculate. **⌫** deletes at the cursor, **C** clears, and
+**Ctrl/Command+A** followed by **Backspace/Delete** clears the full expression.
+**=** evaluates. The expression remains available after evaluation: pressing
+**=**, **Enter**, or **Space** again recalculates it in the current angle mode,
+and further input edits or extends the existing expression.
 
 ## Tests and code quality
 

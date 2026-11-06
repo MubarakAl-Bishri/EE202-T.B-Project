@@ -270,13 +270,17 @@ class CalculatorWindow(QMainWindow):
     def _keyboard_token(event) -> str | None:
         key = event.key()
         modifiers = event.modifiers()
-        if event.text() in {"*", "^"}:
+        if event.text() in {"*", "^", "(", ")"}:
             return event.text()
         if modifiers & Qt.KeyboardModifier.ShiftModifier:
             if key == Qt.Key.Key_8:
                 return "*"
             if key == Qt.Key.Key_6:
                 return "^"
+            if key == Qt.Key.Key_9:
+                return "("
+            if key == Qt.Key.Key_0:
+                return ")"
             if event.text() == "+":
                 return "+"
             return None

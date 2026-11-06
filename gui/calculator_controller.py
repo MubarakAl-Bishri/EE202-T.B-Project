@@ -29,6 +29,10 @@ _DISPLAY_OPERATORS = {
     "*": "\N{MULTIPLICATION SIGN}",
     "/": "\N{DIVISION SIGN}",
 }
+_SUPERSCRIPT_OPERATORS = {
+    "*": "\N{DOT OPERATOR}",
+    "/": "\N{FRACTION SLASH}",
+}
 
 
 class CalculatorController:
@@ -199,12 +203,30 @@ class CalculatorController:
         raw_to_display = [0] * (len(canonical) + 1)
         display_to_raw = [0]
         raw_position = 0
-        superscript_tokens = {
-            index + 1 for index, token in enumerate(tokens[:-1]) if token == "^"
-        }
-        for index in tuple(superscript_tokens):
-            if index < len(tokens) and tokens[index] in {"+", "-"}:
-                superscript_tokens.add(index + 1)
+        superscript_tokens: set[int] = set()
+        for index, token in enumerate(tokens[:-1]):
+            if token != "^":
+                continue
+            exponent_start = index + 1
+            if tokens[exponent_start] in {"+", "-"}:
+                superscript_tokens.add(exponent_start)
+                exponent_start += 1
+            if exponent_start >= len(tokens):
+                continue
+
+            first_exponent_token = tokens[exponent_start]
+            if "(" in first_exponent_token:
+                depth = 0
+                for exponent_index in range(exponent_start, len(tokens)):
+                    superscript_tokens.add(exponent_index)
+                    depth += tokens[exponent_index].count("(")
+                    depth -= tokens[exponent_index].count(")")
+                    if depth == 0:
+                        break
+            else:
+                superscript_tokens.add(exponent_start)
+                if exponent_start > index + 1:
+                    superscript_tokens.add(index + 1)
 
         def is_unary_sign(index: int) -> bool:
             return tokens[index] in {"+", "-"} and (
@@ -218,6 +240,7 @@ class CalculatorController:
                 suppress_space = (
                     token == "^"
                     or tokens[index - 1] == "^"
+                    or (index in superscript_tokens and index - 1 in superscript_tokens)
                     or (index > 0 and is_unary_sign(index - 1))
                 )
                 raw_to_display[raw_position] = len(rendered)
@@ -239,7 +262,11 @@ class CalculatorController:
                     display_to_raw.append(raw_position)
                 elif token != "^":
                     if index in superscript_tokens:
-                        rendered.append(character.translate(_SUPERSCRIPT))
+                        rendered.append(
+                            _SUPERSCRIPT_OPERATORS.get(
+                                character, character.translate(_SUPERSCRIPT)
+                            )
+                        )
                     else:
                         rendered.append(_DISPLAY_OPERATORS.get(character, character))
                     raw_position += 1

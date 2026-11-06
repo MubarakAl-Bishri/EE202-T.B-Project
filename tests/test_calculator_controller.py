@@ -448,6 +448,81 @@ class TestCalculatorController(unittest.TestCase):
         self.assertEqual(window.controller.parser.token_list, ["12", "*", "^"])
         window.close()
 
+    def test_shifted_parentheses_wrap_a_superscript_exponent_group(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        target = window.ui.equalsButton
+        sequence = [
+            (Qt.Key.Key_5, Qt.KeyboardModifier.NoModifier, "5"),
+            (Qt.Key.Key_6, Qt.KeyboardModifier.ShiftModifier, "^"),
+            (Qt.Key.Key_9, Qt.KeyboardModifier.ShiftModifier, "("),
+            (Qt.Key.Key_5, Qt.KeyboardModifier.NoModifier, "5"),
+            (Qt.Key.Key_8, Qt.KeyboardModifier.ShiftModifier, "*"),
+            (Qt.Key.Key_2, Qt.KeyboardModifier.NoModifier, "2"),
+            (Qt.Key.Key_0, Qt.KeyboardModifier.ShiftModifier, ")"),
+        ]
+        for key, modifiers, text in sequence:
+            event = QKeyEvent(QEvent.Type.KeyPress, key, modifiers, text)
+            self.app.sendEvent(target, event)
+
+        self.assertEqual(
+            window.controller.parser.token_list,
+            ["5", "^", "(", "5", "*", "2", ")"],
+        )
+        self.assertEqual(window.ui.expressionInput.text(), "5⁽⁵⋅²⁾")
+        window._calculate()
+        self.assertEqual(window.ui.resultLabel.text(), "9765625")
+        window.close()
+
+    def test_caret_mapping_tracks_each_character_in_parenthesized_exponent(
+        self,
+    ) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+        for token in ("5", "^", "(", "5", "*", "2", ")"):
+            window.controller.on_token_button_clicked(token)
+
+        rendered, _, display_to_raw = window.controller._expression_rendering()
+        self.assertEqual(rendered, "5⁽⁵⋅²⁾")
+        self.assertEqual(len(display_to_raw), len(rendered) + 1)
+
+        line_edit = window.ui.expressionInput
+        for position in range(len(rendered) + 1):
+            line_edit.setCursorPosition(position)
+            self.assertEqual(
+                window.controller._display_to_raw_position(position),
+                display_to_raw[position],
+            )
+            expected_x = (
+                line_edit.contentsRect().left()
+                + 1
+                + line_edit.fontMetrics().horizontalAdvance(rendered[:position])
+            )
+            self.assertEqual(line_edit.cursorRect().left(), expected_x)
+        window.close()
+
+    def test_inserting_at_a_superscript_character_boundary_stays_in_place(self) -> None:
+        for token in ("5", "^", "(", "5", "*", "2", ")"):
+            self.controller.on_token_button_clicked(token)
+
+        rendered, _, _ = self.controller._expression_rendering()
+        cursor_position = rendered.index("²")
+        self.ui.expressionInput.setCursorPosition(cursor_position)
+        self.controller.on_token_button_clicked(
+            "3", self.ui.expressionInput.cursorPosition()
+        )
+
+        self.assertEqual(
+            self.controller.parser.token_list, ["5", "^", "(", "5", "*", "32", ")"]
+        )
+        self.assertEqual(self.ui.expressionInput.text(), "5⁽⁵⋅³²⁾")
+        self.assertEqual(self.ui.expressionInput.cursorPosition(), cursor_position + 1)
+
     def test_backspace_and_select_all_delete_clear_the_expression(self) -> None:
         window = CalculatorWindow()
         window.show()
