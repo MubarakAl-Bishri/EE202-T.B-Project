@@ -21,8 +21,10 @@ interface is connected to the expression parser, math engine, and error handler.
 - Degree and radian angle modes (degrees are selected by default)
 - On-screen expression entry, cursor-aware insertion, backspace, clear, and sign
   toggle
-- Superscript display for powers and shortcuts for squaring/cubing the current
-  operand
+- Rich-text superscript display for powers, with Up/Down cursor movement into
+  and out of exponents, plus shortcuts for squaring/cubing the current operand
+- The rich-text prototype formats powers as superscripts; subscript expression
+  syntax is not part of the current calculator grammar
 - The `eˣ` key inserts `e^` and places the cursor where you can enter the
   exponent
 - Square-root entry without a placeholder, and reciprocal input as an explicit
@@ -82,8 +84,9 @@ Select **Calculator** from the navigation to open the calculator. Enter
 expressions with the on-screen keypad. Use **DEG/RAD** to change the angle mode,
 or the physical keyboard while the window is active: digits and `+`, `-`, `/`,
 parentheses, **Shift+8** (`*`), **Shift+6** (`^`), **Shift+9** (`(`), and
-**Shift+0** (`)`) enter expression tokens; **←/→** move the cursor; **Enter** or
-**Space** calculate. **⌫** deletes at the cursor, **C** clears, and
+**Shift+0** (`)`) enter expression tokens; **←/→** move horizontally and
+**↑/↓** move into/out of superscript exponents; **Enter** or **Space** calculate.
+**⌫** deletes at the cursor, **C** clears, and
 **Ctrl/Command+A** followed by **Backspace/Delete** clears the full expression.
 **=** evaluates. The expression remains available after evaluation: pressing
 **=**, **Enter**, or **Space** again recalculates it in the current angle mode,

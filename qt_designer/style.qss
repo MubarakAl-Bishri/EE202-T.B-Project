@@ -221,7 +221,7 @@ QPushButton:pressed {
     font-weight: bold;
 }
 
-#expressionInput {
+QTextEdit#expressionInput {
     background-color: transparent;
     color: #F1F5F9;
     border: none;

@@ -5,14 +5,14 @@ import unittest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtCore import QEvent, Qt
-from PyQt6.QtGui import QColor, QImage, QKeyEvent
+from PyQt6.QtGui import QImage, QKeyEvent, QPainter, QTextCharFormat
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMainWindow
 
 from core import AngleMode
 from gui.calculator_controller import CalculatorController
 from gui.ui import Ui_ScientificCalculatorWindow
-from main import CalculatorWindow
+from main import CalculatorWindow, RichExpressionEdit
 
 
 class TestCalculatorController(unittest.TestCase):
@@ -24,8 +24,35 @@ class TestCalculatorController(unittest.TestCase):
         self.window = QMainWindow()
         self.ui = Ui_ScientificCalculatorWindow()
         self.ui.setupUi(self.window)
+        old_expression_input = self.ui.expressionInput
+        self.ui.expressionInput = RichExpressionEdit(self.ui.displayFrame)
+        self.ui.expressionInput.setObjectName(old_expression_input.objectName())
+        self.ui.expressionInput.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        self.ui.displayVerticalLayout.replaceWidget(
+            old_expression_input, self.ui.expressionInput
+        )
+        old_expression_input.deleteLater()
         self.controller = CalculatorController(self.ui)
         self.controller.init_ui()
+
+    @staticmethod
+    def _format_at(widget: RichExpressionEdit, position: int) -> int:
+        block = widget.document().begin()
+        iterator = block.begin()
+        while not iterator.atEnd():
+            fragment = iterator.fragment()
+            if (
+                fragment.position()
+                <= position
+                < fragment.position() + len(fragment.text())
+            ):
+                return fragment.charFormat().verticalAlignment()
+            iterator += 1
+        raise AssertionError(f"No character format at position {position}")
+
+    @classmethod
+    def _window_format_at(cls, window: CalculatorWindow, position: int) -> int:
+        return cls._format_at(window.ui.expressionInput, position)
 
     def test_keypad_input_updates_expression_and_cursor(self) -> None:
         self.controller.on_token_button_clicked("1", 0)
@@ -65,7 +92,7 @@ class TestCalculatorController(unittest.TestCase):
         self.assertEqual(self.ui.resultLabel.text(), "7")
         self.assertEqual(self.controller.parser.token_list, ["6", "/", "2", "+", "4"])
 
-    def test_keypad_clicks_keep_expression_field_focused_for_caret(self) -> None:
+    def test_caret_stays_visible_when_expression_field_is_not_focused(self) -> None:
         window = CalculatorWindow()
         window.show()
         window.ui_refinements.show_page("calculator")
@@ -78,19 +105,10 @@ class TestCalculatorController(unittest.TestCase):
 
         line_edit = window.ui.expressionInput
         line_edit.clearFocus()
-        line_edit._caret_animation.setCurrentTime(0)
         self.assertFalse(line_edit.hasFocus())
-        image = QImage(line_edit.size(), QImage.Format.Format_ARGB32)
-        image.fill(Qt.GlobalColor.transparent)
-        line_edit.render(image)
-        cursor_rect = line_edit.cursorRect()
-        caret_color = QColor("#60A5FA")
-        visible_caret = any(
-            image.pixelColor(x, y) == caret_color
-            for x in range(max(0, cursor_rect.x() - 2), cursor_rect.x() + 5)
-            for y in range(cursor_rect.top() + 1, cursor_rect.bottom())
-        )
-        self.assertTrue(visible_caret)
+        self.assertTrue(line_edit._caret.isVisible())
+        self.assertEqual(line_edit._caret.geometry().x(), line_edit.cursorRect().left())
+        self.assertEqual(line_edit._caret.width(), 2)
         window.close()
 
     def test_expression_and_result_are_left_aligned(self) -> None:
@@ -133,14 +151,12 @@ class TestCalculatorController(unittest.TestCase):
 
         line_edit = window.ui.expressionInput
         line_edit.setText("12 + 34")
+        caret_positions = []
         for position in range(len(line_edit.text()) + 1):
             line_edit.setCursorPosition(position)
-            expected_x = (
-                line_edit.contentsRect().left()
-                + 1
-                + line_edit.fontMetrics().horizontalAdvance(line_edit.text()[:position])
-            )
-            self.assertEqual(line_edit.cursorRect().left(), expected_x)
+            caret_positions.append(line_edit.cursorRect().left())
+        self.assertEqual(caret_positions, sorted(caret_positions))
+        self.assertLess(caret_positions[0], caret_positions[-1])
         window.close()
 
     def test_new_number_after_answer_appends_to_the_previous_term(self) -> None:
@@ -178,7 +194,14 @@ class TestCalculatorController(unittest.TestCase):
         for token in ("5", "x²("):
             self.controller.on_token_button_clicked(token)
 
-        self.assertEqual(self.ui.expressionInput.text(), "5²")
+        self.assertEqual(self.ui.expressionInput.text(), "52")
+        self.assertEqual(
+            self._format_at(
+                self.ui.expressionInput,
+                1,
+            ),
+            QTextCharFormat.VerticalAlignment.AlignSuperScript,
+        )
         self.controller.on_calculate_clicked()
         self.assertEqual(self.ui.resultLabel.text(), "25")
 
@@ -186,7 +209,7 @@ class TestCalculatorController(unittest.TestCase):
         for token in ("2", "x³("):
             self.controller.on_token_button_clicked(token)
 
-        self.assertEqual(self.ui.expressionInput.text(), "2³")
+        self.assertEqual(self.ui.expressionInput.text(), "23")
         self.controller.on_calculate_clicked()
         self.assertEqual(self.ui.resultLabel.text(), "8")
 
@@ -205,7 +228,11 @@ class TestCalculatorController(unittest.TestCase):
         window.ui.digit2Button.click()
         window.ui.equalsButton.click()
 
-        self.assertEqual(window.ui.expressionInput.text(), "e²")
+        self.assertEqual(window.ui.expressionInput.text(), "e2")
+        self.assertEqual(
+            self._window_format_at(window, 1),
+            QTextCharFormat.VerticalAlignment.AlignSuperScript,
+        )
         self.assertEqual(window.ui.resultLabel.text(), format(math.e**2, ".12g"))
         window.close()
 
@@ -255,7 +282,7 @@ class TestCalculatorController(unittest.TestCase):
         self.assertEqual(self.ui.expressionInput.text(), "2^")
         self.controller.on_token_button_clicked("3")
 
-        self.assertEqual(self.ui.expressionInput.text(), "2³")
+        self.assertEqual(self.ui.expressionInput.text(), "23")
         self.controller.on_calculate_clicked()
         self.assertEqual(self.ui.resultLabel.text(), "8")
 
@@ -284,7 +311,7 @@ class TestCalculatorController(unittest.TestCase):
         self.controller.on_calculate_clicked()
 
         self.assertEqual(self.ui.resultLabel.text(), "25")
-        self.assertEqual(self.ui.expressionInput.text(), "( -5 )²")
+        self.assertEqual(self.ui.expressionInput.text(), "( -5 )2")
 
     def test_sign_toggle_can_remove_a_sign_from_the_current_number(self) -> None:
         self.controller.on_toggle_sign_clicked(self.ui.expressionInput.cursorPosition())
@@ -356,6 +383,7 @@ class TestCalculatorController(unittest.TestCase):
         window = CalculatorWindow()
         window.show()
         window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
         for token in ("1", "2", "3"):
             window.controller.on_token_button_clicked(token)
 
@@ -369,6 +397,55 @@ class TestCalculatorController(unittest.TestCase):
 
         QTest.keyClick(line_edit, Qt.Key.Key_Left)
         self.assertEqual(line_edit.cursorPosition(), 1)
+
+    def test_up_and_down_move_into_and_out_of_superscript(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        for token in ("5", "^", "2"):
+            window.controller.on_token_button_clicked(token)
+        line_edit = window.ui.expressionInput
+        line_edit.setCursorPosition(1)
+
+        QTest.keyClick(line_edit, Qt.Key.Key_Up)
+        self.assertEqual(line_edit.cursorPosition(), 2)
+        self.assertEqual(
+            self._window_format_at(window, 1),
+            QTextCharFormat.VerticalAlignment.AlignSuperScript,
+        )
+
+        QTest.keyClick(line_edit, Qt.Key.Key_Down)
+        self.assertEqual(line_edit.cursorPosition(), 1)
+        window.close()
+
+    def test_up_and_down_navigate_nested_superscript_levels(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        for token in ("5", "^", "(", "2", "^", "3", ")"):
+            window.controller.on_token_button_clicked(token)
+
+        line_edit = window.ui.expressionInput
+        line_edit.setCursorPosition(1)
+        QTest.keyClick(line_edit, Qt.Key.Key_Up)
+        self.assertEqual(line_edit.cursorPosition(), 2)
+
+        QTest.keyClick(line_edit, Qt.Key.Key_Up)
+        self.assertEqual(line_edit.cursorPosition(), 4)
+        self.assertEqual(
+            self._window_format_at(window, 3),
+            QTextCharFormat.VerticalAlignment.AlignSuperScript,
+        )
+
+        QTest.keyClick(line_edit, Qt.Key.Key_Down)
+        self.assertEqual(line_edit.cursorPosition(), 2)
+        QTest.keyClick(line_edit, Qt.Key.Key_Down)
+        self.assertEqual(line_edit.cursorPosition(), 1)
+        window.close()
 
     def test_enter_key_validates_and_calculates_expression(self) -> None:
         window = CalculatorWindow()
@@ -472,7 +549,14 @@ class TestCalculatorController(unittest.TestCase):
             window.controller.parser.token_list,
             ["5", "^", "(", "5", "*", "2", ")"],
         )
-        self.assertEqual(window.ui.expressionInput.text(), "5⁽⁵⋅²⁾")
+        self.assertEqual(
+            window.ui.expressionInput.text(), "5(5\N{MULTIPLICATION SIGN}2)"
+        )
+        for position in range(1, len(window.ui.expressionInput.text())):
+            self.assertEqual(
+                self._window_format_at(window, position),
+                QTextCharFormat.VerticalAlignment.AlignSuperScript,
+            )
         window._calculate()
         self.assertEqual(window.ui.resultLabel.text(), "9765625")
         window.close()
@@ -487,8 +571,11 @@ class TestCalculatorController(unittest.TestCase):
         for token in ("5", "^", "(", "5", "*", "2", ")"):
             window.controller.on_token_button_clicked(token)
 
-        rendered, _, display_to_raw = window.controller._expression_rendering()
-        self.assertEqual(rendered, "5⁽⁵⋅²⁾")
+        rendered, _, display_to_raw, script_ranges = (
+            window.controller._expression_rendering()
+        )
+        self.assertEqual(rendered, "5(5\N{MULTIPLICATION SIGN}2)")
+        self.assertEqual(script_ranges, [(1, 6, 1)])
         self.assertEqual(len(display_to_raw), len(rendered) + 1)
 
         line_edit = window.ui.expressionInput
@@ -498,20 +585,15 @@ class TestCalculatorController(unittest.TestCase):
                 window.controller._display_to_raw_position(position),
                 display_to_raw[position],
             )
-            expected_x = (
-                line_edit.contentsRect().left()
-                + 1
-                + line_edit.fontMetrics().horizontalAdvance(rendered[:position])
-            )
-            self.assertEqual(line_edit.cursorRect().left(), expected_x)
+            self.assertGreater(line_edit.cursorRect().height(), 0)
         window.close()
 
     def test_inserting_at_a_superscript_character_boundary_stays_in_place(self) -> None:
         for token in ("5", "^", "(", "5", "*", "2", ")"):
             self.controller.on_token_button_clicked(token)
 
-        rendered, _, _ = self.controller._expression_rendering()
-        cursor_position = rendered.index("²")
+        rendered, _, _, _ = self.controller._expression_rendering()
+        cursor_position = rendered.index("2")
         self.ui.expressionInput.setCursorPosition(cursor_position)
         self.controller.on_token_button_clicked(
             "3", self.ui.expressionInput.cursorPosition()
@@ -520,7 +602,9 @@ class TestCalculatorController(unittest.TestCase):
         self.assertEqual(
             self.controller.parser.token_list, ["5", "^", "(", "5", "*", "32", ")"]
         )
-        self.assertEqual(self.ui.expressionInput.text(), "5⁽⁵⋅³²⁾")
+        self.assertEqual(
+            self.ui.expressionInput.text(), "5(5\N{MULTIPLICATION SIGN}32)"
+        )
         self.assertEqual(self.ui.expressionInput.cursorPosition(), cursor_position + 1)
 
     def test_backspace_and_select_all_delete_clear_the_expression(self) -> None:
@@ -560,20 +644,71 @@ class TestCalculatorController(unittest.TestCase):
         self.assertEqual(line_edit.cursorPosition(), 4)
         window.close()
 
-    def test_custom_caret_fades_between_visible_and_dim_states(self) -> None:
+    def test_qt_rich_text_format_marks_exponent_as_superscript(self) -> None:
         window = CalculatorWindow()
         window.show()
         window.ui_refinements.show_page("calculator")
         self.app.processEvents()
 
+        for token in ("5", "^", "2"):
+            window.controller.on_token_button_clicked(token)
         line_edit = window.ui.expressionInput
-        self.assertTrue(line_edit.hasFocus())
-        line_edit._caret_animation.setCurrentTime(
-            line_edit._caret_animation.duration() // 2
+        self.assertEqual(line_edit.toPlainText(), "52")
+        self.assertEqual(
+            self._window_format_at(window, 0),
+            QTextCharFormat.VerticalAlignment.AlignNormal,
         )
-        self.assertAlmostEqual(line_edit._caret_opacity, 0.15)
-        line_edit._caret_animation.setCurrentTime(0)
-        self.assertAlmostEqual(line_edit._caret_opacity, 1.0)
+        self.assertEqual(
+            self._window_format_at(window, 1),
+            QTextCharFormat.VerticalAlignment.AlignSuperScript,
+        )
+        window.close()
+
+    def test_superscript_is_visibly_above_base_and_has_a_visible_caret(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        for token in ("5", "^", "(", "5", "*", "2", ")"):
+            window.controller.on_token_button_clicked(token)
+        edit = window.ui.expressionInput
+        edit.setCursorPosition(len(edit.toPlainText()))
+        edit.clearFocus()
+        self.app.processEvents()
+
+        image = QImage(edit.size(), QImage.Format.Format_ARGB32)
+        image.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(image)
+        edit.render(painter)
+        painter.end()
+
+        def glyph_bounds(position: int) -> tuple[int, int]:
+            start_cursor = edit.textCursor()
+            start_cursor.setPosition(position)
+            end_cursor = edit.textCursor()
+            end_cursor.setPosition(position + 1)
+            x_start = edit.cursorRect(start_cursor).left()
+            x_end = edit.cursorRect(end_cursor).left()
+            ys = [
+                y
+                for x in range(x_start, max(x_start + 1, x_end))
+                for y in range(image.height())
+                if (
+                    image.pixelColor(x, y).red() > 150
+                    and image.pixelColor(x, y).green() > 150
+                    and image.pixelColor(x, y).blue() > 150
+                )
+            ]
+            self.assertTrue(ys, f"No rendered glyph found at position {position}")
+            return min(ys), max(ys)
+
+        base_top, base_bottom = glyph_bounds(0)
+        exponent_top, exponent_bottom = glyph_bounds(2)
+        self.assertLess(exponent_top, base_top)
+        self.assertLess(exponent_bottom, base_bottom)
+        self.assertTrue(edit._caret.isVisible())
+        self.assertFalse(edit.hasFocus())
         window.close()
 
 

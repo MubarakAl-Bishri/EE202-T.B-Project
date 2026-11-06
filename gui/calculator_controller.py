@@ -6,32 +6,9 @@ from PyQt6.QtWidgets import QSizePolicy
 from core import AngleMode, ErrorHandler, ExpressionParser, MathEngine
 from gui.ui import Ui_ScientificCalculatorWindow
 
-_SUPERSCRIPT = str.maketrans(
-    {
-        "0": "⁰",
-        "1": "¹",
-        "2": "²",
-        "3": "³",
-        "4": "⁴",
-        "5": "⁵",
-        "6": "⁶",
-        "7": "⁷",
-        "8": "⁸",
-        "9": "⁹",
-        "+": "⁺",
-        "-": "⁻",
-        ".": "·",
-        "(": "⁽",
-        ")": "⁾",
-    }
-)
 _DISPLAY_OPERATORS = {
     "*": "\N{MULTIPLICATION SIGN}",
     "/": "\N{DIVISION SIGN}",
-}
-_SUPERSCRIPT_OPERATORS = {
-    "*": "\N{DOT OPERATOR}",
-    "/": "\N{FRACTION SLASH}",
 }
 
 
@@ -196,37 +173,47 @@ class CalculatorController:
         label.style().polish(label)
         label.setText(text)
 
-    def _expression_rendering(self) -> tuple[str, list[int], list[int]]:
+    def _expression_rendering(
+        self,
+    ) -> tuple[str, list[int], list[int], list[tuple[int, int, int]]]:
         tokens = self.parser.token_list
         canonical = self.parser.display_string
         rendered: list[str] = []
+        script_depths: list[int] = []
         raw_to_display = [0] * (len(canonical) + 1)
         display_to_raw = [0]
         raw_position = 0
-        superscript_tokens: set[int] = set()
+        token_script_depths = [0] * len(tokens)
         for index, token in enumerate(tokens[:-1]):
             if token != "^":
                 continue
             exponent_start = index + 1
             if tokens[exponent_start] in {"+", "-"}:
-                superscript_tokens.add(exponent_start)
                 exponent_start += 1
             if exponent_start >= len(tokens):
                 continue
 
-            first_exponent_token = tokens[exponent_start]
-            if "(" in first_exponent_token:
+            exponent_depth = token_script_depths[index] + 1
+            if "(" in tokens[exponent_start]:
                 depth = 0
+                exponent_end = exponent_start
                 for exponent_index in range(exponent_start, len(tokens)):
-                    superscript_tokens.add(exponent_index)
+                    exponent_end = exponent_index
                     depth += tokens[exponent_index].count("(")
                     depth -= tokens[exponent_index].count(")")
                     if depth == 0:
                         break
             else:
-                superscript_tokens.add(exponent_start)
-                if exponent_start > index + 1:
-                    superscript_tokens.add(index + 1)
+                exponent_end = exponent_start
+
+            if exponent_start > index + 1:
+                token_script_depths[index + 1] = max(
+                    token_script_depths[index + 1], exponent_depth
+                )
+            for exponent_index in range(exponent_start, exponent_end + 1):
+                token_script_depths[exponent_index] = max(
+                    token_script_depths[exponent_index], exponent_depth
+                )
 
         def is_unary_sign(index: int) -> bool:
             return tokens[index] in {"+", "-"} and (
@@ -240,7 +227,10 @@ class CalculatorController:
                 suppress_space = (
                     token == "^"
                     or tokens[index - 1] == "^"
-                    or (index in superscript_tokens and index - 1 in superscript_tokens)
+                    or (
+                        token_script_depths[index] > 0
+                        and token_script_depths[index - 1] > 0
+                    )
                     or (index > 0 and is_unary_sign(index - 1))
                 )
                 raw_to_display[raw_position] = len(rendered)
@@ -250,6 +240,7 @@ class CalculatorController:
                     display_to_raw[-1] = raw_position
                 else:
                     rendered.append(" ")
+                    script_depths.append(0)
                     raw_to_display[raw_position] = len(rendered)
                     display_to_raw.append(raw_position)
 
@@ -257,18 +248,13 @@ class CalculatorController:
                 raw_to_display[raw_position] = len(rendered)
                 if token == "^" and index == len(tokens) - 1:
                     rendered.append("^")
+                    script_depths.append(0)
                     raw_position += 1
                     raw_to_display[raw_position] = len(rendered)
                     display_to_raw.append(raw_position)
                 elif token != "^":
-                    if index in superscript_tokens:
-                        rendered.append(
-                            _SUPERSCRIPT_OPERATORS.get(
-                                character, character.translate(_SUPERSCRIPT)
-                            )
-                        )
-                    else:
-                        rendered.append(_DISPLAY_OPERATORS.get(character, character))
+                    rendered.append(_DISPLAY_OPERATORS.get(character, character))
+                    script_depths.append(token_script_depths[index])
                     raw_position += 1
                     raw_to_display[raw_position] = len(rendered)
                     display_to_raw.append(raw_position)
@@ -277,16 +263,30 @@ class CalculatorController:
                     raw_to_display[raw_position] = len(rendered)
                     display_to_raw[-1] = raw_position
 
-        return "".join(rendered), raw_to_display, display_to_raw
+        script_ranges: list[tuple[int, int, int]] = []
+        range_start: int | None = None
+        range_depth = 0
+        for position, depth in enumerate((*script_depths, 0)):
+            if depth == range_depth and depth > 0:
+                continue
+            if range_depth > 0 and range_start is not None:
+                script_ranges.append((range_start, position, range_depth))
+                range_start = None
+            if depth > 0:
+                range_start = position
+            range_depth = depth
+
+        return "".join(rendered), raw_to_display, display_to_raw, script_ranges
 
     def _display_to_raw_position(self, position: int) -> int:
-        _, _, display_to_raw = self._expression_rendering()
+        _, _, display_to_raw, _ = self._expression_rendering()
         position = max(0, min(position, len(display_to_raw) - 1))
         return display_to_raw[position]
 
     def _sync_display(self, raw_cursor_position: int | None = None) -> None:
-        display, raw_to_display, _ = self._expression_rendering()
+        display, raw_to_display, _, script_ranges = self._expression_rendering()
         self.ui.expressionInput.setText(display)
+        self.ui.expressionInput.set_script_ranges(script_ranges)
         if raw_cursor_position is None:
             position = len(display)
         else:

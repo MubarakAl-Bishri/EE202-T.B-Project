@@ -10,12 +10,12 @@ from PyQt6.QtCore import (
     pyqtSignal,
     pyqtSlot,
 )
-from PyQt6.QtGui import QColor, QPainter
+from PyQt6.QtGui import QColor, QPainter, QTextCharFormat, QTextCursor
 from PyQt6.QtWidgets import (
     QApplication,
     QHBoxLayout,
-    QLineEdit,
     QMainWindow,
+    QTextEdit,
     QToolButton,
     QWidget,
 )
@@ -30,27 +30,171 @@ from gui.calculator_controller import CalculatorController
 PROJECT_ROOT = Path(__file__).resolve().parent
 
 
-class VisibleCursorLineEdit(QLineEdit):
+class CaretOverlay(QWidget):
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._opacity = 1.0
+        self._animation = QVariantAnimation(self)
+        self._animation.setStartValue(1.0)
+        self._animation.setKeyValueAt(0.5, 0.12)
+        self._animation.setEndValue(1.0)
+        flash_time = QApplication.cursorFlashTime()
+        self._animation.setDuration(flash_time if flash_time > 0 else 1000)
+        self._animation.setLoopCount(-1)
+        self._animation.setEasingCurve(QEasingCurve.Type.InOutSine)
+        self._animation.valueChanged.connect(self._set_opacity)
+        self._animation.start()
+
+    def _set_opacity(self, opacity: float) -> None:
+        self._opacity = opacity
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        color = QColor("#60A5FA")
+        color.setAlphaF(self._opacity)
+        painter.fillRect(self.rect(), color)
+
+
+class RichExpressionEdit(QTextEdit):
     calculateRequested = pyqtSignal()
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self.cursorPositionChanged.connect(lambda _old, _new: self.update())
-        self._caret_opacity = 1.0
-        self._caret_animation = QVariantAnimation(self)
-        self._caret_animation.setStartValue(1.0)
-        self._caret_animation.setKeyValueAt(0.5, 0.15)
-        self._caret_animation.setEndValue(1.0)
-        flash_time = QApplication.cursorFlashTime()
-        self._caret_animation.setDuration(flash_time if flash_time > 0 else 1000)
-        self._caret_animation.setLoopCount(-1)
-        self._caret_animation.setEasingCurve(QEasingCurve.Type.InOutSine)
-        self._caret_animation.valueChanged.connect(self._set_caret_opacity)
-        self._caret_animation.start()
+        self.setAcceptRichText(False)
+        self.setLineWrapMode(QTextEdit.LineWrapMode.NoWrap)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setMinimumHeight(40)
+        self.setMaximumHeight(44)
+        self.setCursorWidth(0)
+        self._script_ranges: list[tuple[int, int, int]] = []
+        self._vertical_cursor_stack: list[tuple[int, int]] = []
+        self._active_script_depth = 0
+        self._caret = CaretOverlay(self.viewport())
+        self.cursorPositionChanged.connect(self._update_caret)
+        self.selectionChanged.connect(self._update_caret)
+        self.textChanged.connect(self._update_caret)
+        self._update_caret()
 
-    def _set_caret_opacity(self, opacity: float) -> None:
-        self._caret_opacity = opacity
-        self.update()
+    def text(self) -> str:
+        return self.toPlainText()
+
+    def setText(self, text: str) -> None:
+        self._vertical_cursor_stack.clear()
+        self._active_script_depth = 0
+        self.setCurrentCharFormat(QTextCharFormat())
+        self.setPlainText(text)
+        self.setCurrentCharFormat(QTextCharFormat())
+
+    def cursorPosition(self) -> int:
+        return self.textCursor().position()
+
+    def setCursorPosition(self, position: int) -> None:
+        cursor = self.textCursor()
+        cursor.setPosition(max(0, min(position, len(self.toPlainText()))))
+        self.setTextCursor(cursor)
+
+    def hasSelectedText(self) -> bool:
+        return self.textCursor().hasSelection()
+
+    def selectionStart(self) -> int:
+        return self.textCursor().selectionStart()
+
+    def selectedText(self) -> str:
+        return self.textCursor().selectedText()
+
+    def set_script_ranges(self, ranges: list[tuple[int, int, int]]) -> None:
+        position = self.textCursor().position()
+        self._script_ranges = ranges
+        document_cursor = QTextCursor(self.document())
+        for start, end, depth in ranges:
+            document_cursor.setPosition(start)
+            document_cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+            char_format = QTextCharFormat()
+            char_format.setVerticalAlignment(
+                QTextCharFormat.VerticalAlignment.AlignSuperScript
+            )
+            base_point_size = self.font().pointSizeF()
+            if base_point_size <= 0:
+                base_point_size = self.font().pixelSize() * 0.75
+            char_format.setFontPointSize(max(8, base_point_size * 0.72**depth))
+            char_format.setBaselineOffset(base_point_size * 3.5 * depth)
+            document_cursor.mergeCharFormat(char_format)
+        self.setCursorPosition(position)
+        self._update_caret()
+
+    def _update_caret(self, *_args) -> None:
+        if not hasattr(self, "_caret"):
+            return
+        cursor = self.textCursor()
+        if cursor.hasSelection():
+            self._caret.hide()
+            return
+
+        cursor_rect = self.cursorRect(cursor)
+        depth = max(
+            (
+                script_depth
+                for start, end, script_depth in self._script_ranges
+                if start <= cursor.position() <= end
+            ),
+            default=0,
+        )
+        height = min(22, max(12, cursor_rect.height() - 8))
+        top = cursor_rect.top() + 7 - 7 * depth
+        top = max(0, min(top, self.viewport().height() - height))
+        self._caret.setGeometry(cursor_rect.left(), top, 2, height)
+        self._caret.show()
+        self._caret.raise_()
+        self._caret.update()
+
+    def move_script_cursor(self, move_up: bool) -> None:
+        position = self.cursorPosition()
+        if move_up:
+            candidates = [
+                script_range
+                for script_range in self._script_ranges
+                if script_range[2] > self._active_script_depth
+                and (
+                    script_range[0] <= position <= script_range[1]
+                    or script_range[0] >= position
+                )
+            ]
+            if not candidates:
+                return
+            start, end, depth = min(
+                candidates, key=lambda span: abs(span[0] - position)
+            )
+            self._vertical_cursor_stack.append((position, self._active_script_depth))
+            self._active_script_depth = depth
+            self.setCursorPosition(min(start + 1, end))
+            return
+
+        if self._vertical_cursor_stack:
+            anchor, self._active_script_depth = self._vertical_cursor_stack.pop()
+            self.setCursorPosition(anchor)
+            return
+
+        current_range = max(
+            (
+                script_range
+                for script_range in self._script_ranges
+                if script_range[0] < position <= script_range[1]
+            ),
+            key=lambda script_range: script_range[2],
+            default=None,
+        )
+        if current_range is not None:
+            self._active_script_depth = max(0, current_range[2] - 1)
+            self.setCursorPosition(current_range[0])
+
+    def reset_script_navigation(self) -> None:
+        self._vertical_cursor_stack.clear()
+        self._active_script_depth = 0
 
     def keyPressEvent(self, event) -> None:
         if event.key() in {Qt.Key.Key_Return, Qt.Key.Key_Enter}:
@@ -59,30 +203,9 @@ class VisibleCursorLineEdit(QLineEdit):
             return
         super().keyPressEvent(event)
 
-    def focusInEvent(self, event) -> None:
-        super().focusInEvent(event)
-        self.update()
-
-    def focusOutEvent(self, event) -> None:
-        super().focusOutEvent(event)
-        self.update()
-
-    def paintEvent(self, event) -> None:
-        super().paintEvent(event)
-        if self.hasSelectedText():
-            return
-
-        cursor_rect = self.cursorRect()
-        painter = QPainter(self)
-        color = QColor("#60A5FA")
-        color.setAlphaF(self._caret_opacity)
-        painter.fillRect(
-            cursor_rect.left(),
-            cursor_rect.top() + 2,
-            1,
-            max(1, cursor_rect.height() - 4),
-            color,
-        )
+    def mousePressEvent(self, event) -> None:
+        self.reset_script_navigation()
+        super().mousePressEvent(event)
 
 
 class CalculatorWindow(QMainWindow):
@@ -167,11 +290,10 @@ class CalculatorWindow(QMainWindow):
 
     def _install_cursor_controls(self) -> None:
         old_expression_input = self.ui.expressionInput
-        expression_input = VisibleCursorLineEdit(self.ui.displayFrame)
+        expression_input = RichExpressionEdit(self.ui.displayFrame)
         expression_input.setObjectName(old_expression_input.objectName())
         expression_input.setAlignment(Qt.AlignmentFlag.AlignLeft)
         expression_input.setPlaceholderText(old_expression_input.placeholderText())
-        expression_input.setClearButtonEnabled(False)
         expression_input.setReadOnly(old_expression_input.isReadOnly())
         expression_input.calculateRequested.connect(self._calculate)
         self.ui.expressionInput = expression_input
@@ -202,6 +324,7 @@ class CalculatorWindow(QMainWindow):
     @pyqtSlot()
     def _move_cursor(self, offset: int) -> None:
         expression_input = self.ui.expressionInput
+        expression_input.reset_script_navigation()
         text = expression_input.text()
         position = expression_input.cursorPosition() + offset
         while 0 < position < len(text) and text[position] == " ":
@@ -256,6 +379,10 @@ class CalculatorWindow(QMainWindow):
             self._move_cursor(-1)
         elif key == Qt.Key.Key_Right:
             self._move_cursor(1)
+        elif key == Qt.Key.Key_Up:
+            expression_input.move_script_cursor(True)
+        elif key == Qt.Key.Key_Down:
+            expression_input.move_script_cursor(False)
         else:
             token = self._keyboard_token(event)
             if token is None:
