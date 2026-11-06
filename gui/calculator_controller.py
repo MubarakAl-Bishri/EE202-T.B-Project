@@ -111,14 +111,55 @@ class CalculatorController:
         self._sync_display(next_position)
 
     def on_delete_clicked(self, cursor_position: int | None = None) -> None:
+        old_display = self.ui.expressionInput.text()
+        display_position = (
+            len(old_display)
+            if cursor_position is None
+            else max(0, min(cursor_position, len(old_display)))
+        )
         raw_cursor = (
             None
             if cursor_position is None
             else self._display_to_raw_position(cursor_position)
         )
         self.parser.delete_token(raw_cursor)
-        self._sync_display(None if raw_cursor is None else max(0, raw_cursor - 1))
+        new_display, _, _, _ = self._expression_rendering()
+        self._sync_display()
+        if cursor_position is not None:
+            self.ui.expressionInput.setCursorPosition(
+                self._position_after_display_change(
+                    old_display, new_display, display_position
+                )
+            )
         self._set_result_text("0")
+
+    @staticmethod
+    def _position_after_display_change(
+        old_display: str, new_display: str, position: int
+    ) -> int:
+        prefix_length = 0
+        while (
+            prefix_length < len(old_display)
+            and prefix_length < len(new_display)
+            and old_display[prefix_length] == new_display[prefix_length]
+        ):
+            prefix_length += 1
+
+        suffix_length = 0
+        while (
+            suffix_length < len(old_display) - prefix_length
+            and suffix_length < len(new_display) - prefix_length
+            and old_display[-suffix_length - 1] == new_display[-suffix_length - 1]
+        ):
+            suffix_length += 1
+
+        old_change_end = len(old_display) - suffix_length
+        new_change_end = len(new_display) - suffix_length
+        if position <= prefix_length:
+            return position
+        if position >= old_change_end:
+            return new_change_end + position - old_change_end
+        return prefix_length
 
     def on_clear_clicked(self) -> None:
         self.parser.clear()

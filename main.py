@@ -68,8 +68,9 @@ class RichExpressionEdit(QTextEdit):
         self.setLineWrapMode(QTextEdit.LineWrapMode.NoWrap)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setMinimumHeight(40)
-        self.setMaximumHeight(44)
+        self.setMinimumHeight(60)
+        self.setMaximumHeight(64)
+        self.document().setDocumentMargin(12)
         self.setCursorWidth(0)
         self._script_ranges: list[tuple[int, int, int]] = []
         self._vertical_cursor_stack: list[tuple[int, int]] = []
@@ -121,8 +122,8 @@ class RichExpressionEdit(QTextEdit):
             base_point_size = self.font().pointSizeF()
             if base_point_size <= 0:
                 base_point_size = self.font().pixelSize() * 0.75
-            char_format.setFontPointSize(max(8, base_point_size * 0.72**depth))
-            char_format.setBaselineOffset(base_point_size * 3.5 * depth)
+            char_format.setFontPointSize(max(9, base_point_size * 1.25**depth))
+            char_format.setBaselineOffset(base_point_size * depth)
             document_cursor.mergeCharFormat(char_format)
         self.setCursorPosition(position)
         self._update_caret()

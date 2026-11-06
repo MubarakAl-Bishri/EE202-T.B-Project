@@ -81,7 +81,7 @@ class UiRefinements(QObject):
         self._build_pages()
         self._configure_sidebar()
         self._configure_keypad()
-        self.window.setMinimumSize(900, 724)
+        self.window.setMinimumSize(900, 740)
         self.window.installEventFilter(self)
         self._on_resize()
 

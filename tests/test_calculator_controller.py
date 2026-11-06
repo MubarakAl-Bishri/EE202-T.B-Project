@@ -4,7 +4,7 @@ import unittest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QEvent, Qt
+from PyQt6.QtCore import QEvent, QPoint, Qt
 from PyQt6.QtGui import QImage, QKeyEvent, QPainter, QTextCharFormat
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMainWindow
@@ -398,6 +398,53 @@ class TestCalculatorController(unittest.TestCase):
         QTest.keyClick(line_edit, Qt.Key.Key_Left)
         self.assertEqual(line_edit.cursorPosition(), 1)
 
+    def test_keypad_fits_inside_window_at_minimum_size(self) -> None:
+        window = CalculatorWindow()
+        window.resize(900, 724)
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        scroll_area = window.ui_refinements.workspace_scroll
+        calculator_page = window.ui_refinements.page_stack.currentWidget()
+        last_button = window.ui.addButton
+        button_bottom = last_button.mapTo(
+            calculator_page, QPoint(0, last_button.height())
+        ).y()
+
+        self.assertEqual(window.height(), 740)
+        self.assertLessEqual(calculator_page.height(), scroll_area.viewport().height())
+        self.assertLessEqual(button_bottom, calculator_page.height())
+        window.close()
+
+    def test_backspace_keeps_cursor_inside_function_after_clearing_argument(
+        self,
+    ) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        for token in ("sin(", "4", "5", ")"):
+            window.controller.on_token_button_clicked(token)
+
+        line_edit = window.ui.expressionInput
+        QTest.keyClick(line_edit, Qt.Key.Key_Return)
+        QTest.keyClick(line_edit, Qt.Key.Key_Left)
+        QTest.keyClick(line_edit, Qt.Key.Key_Backspace)
+        QTest.keyClick(line_edit, Qt.Key.Key_Backspace)
+        self.app.processEvents()
+
+        self.assertEqual(line_edit.text(), "sin( )")
+        self.assertEqual(line_edit.cursorPosition(), line_edit.text().index(")"))
+
+        QTest.keyClick(line_edit, Qt.Key.Key_7)
+        self.app.processEvents()
+
+        self.assertEqual(line_edit.text(), "sin( 7 )")
+        self.assertEqual(window.controller.parser.token_list, ["sin(", "7", ")"])
+        window.close()
+
     def test_up_and_down_move_into_and_out_of_superscript(self) -> None:
         window = CalculatorWindow()
         window.show()
@@ -705,6 +752,7 @@ class TestCalculatorController(unittest.TestCase):
 
         base_top, base_bottom = glyph_bounds(0)
         exponent_top, exponent_bottom = glyph_bounds(2)
+        self.assertGreater(exponent_bottom - exponent_top, 14)
         self.assertLess(exponent_top, base_top)
         self.assertLess(exponent_bottom, base_bottom)
         self.assertTrue(edit._caret.isVisible())

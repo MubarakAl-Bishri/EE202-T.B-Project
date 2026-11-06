@@ -13,7 +13,7 @@ class Ui_ScientificCalculatorWindow:
     def setupUi(self, ScientificCalculatorWindow):
         ScientificCalculatorWindow.setObjectName("ScientificCalculatorWindow")
         ScientificCalculatorWindow.resize(1536, 960)
-        ScientificCalculatorWindow.setMinimumSize(QtCore.QSize(900, 724))
+        ScientificCalculatorWindow.setMinimumSize(QtCore.QSize(900, 740))
         self.centralWidget = QtWidgets.QWidget(parent=ScientificCalculatorWindow)
         self.centralWidget.setObjectName("centralWidget")
         self.rootVerticalLayout = QtWidgets.QVBoxLayout(self.centralWidget)
