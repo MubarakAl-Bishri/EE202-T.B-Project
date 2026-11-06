@@ -44,8 +44,18 @@ class TestMathEngine(unittest.TestCase):
             self.engine.execute_trig(MathFunction.TAN, 45), 1.0, places=12
         )
 
+    def test_engine_state_is_read_only_outside_supported_methods(self) -> None:
+        with self.assertRaises(AttributeError):
+            self.engine.current_result = 1.0
+        with self.assertRaises(AttributeError):
+            self.engine.angle_mode = AngleMode.RADIAN
+
+        self.engine.set_angle_mode(AngleMode.RADIAN)
+        self.assertEqual(self.engine.angle_mode, AngleMode.RADIAN)
+
     def test_execute_trig_respects_radian_mode(self) -> None:
         self.engine.set_angle_mode(AngleMode.RADIAN)
+        self.assertEqual(self.engine.angle_mode, AngleMode.RADIAN)
 
         self.assertAlmostEqual(
             self.engine.execute_trig(MathFunction.SIN, math.pi / 6), 0.5
@@ -237,7 +247,7 @@ class TestMathEngine(unittest.TestCase):
             self.engine.evaluate(["5", "/", "0"])
 
     def test_failed_evaluation_does_not_replace_current_result(self) -> None:
-        self.engine.current_result = 7.0
+        self.engine.evaluate(["7"])
 
         with self.assertRaises(ZeroDivisionError):
             self.engine.evaluate(["1", "/", "0"])

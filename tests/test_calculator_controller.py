@@ -59,7 +59,7 @@ class TestCalculatorController(unittest.TestCase):
         self.controller.on_token_button_clicked("+", 1)
         self.controller.on_token_button_clicked("2", 3)
 
-        self.assertEqual(self.controller.parser.token_list, ["1", "+", "2"])
+        self.assertEqual(self.controller._parser.token_list, ["1", "+", "2"])
         self.assertEqual(self.ui.expressionInput.text(), "1 + 2")
         self.assertEqual(self.ui.expressionInput.cursorPosition(), 5)
 
@@ -83,14 +83,14 @@ class TestCalculatorController(unittest.TestCase):
         self.controller.on_calculate_clicked()
 
         self.assertEqual(self.ui.resultLabel.text(), "3")
-        self.assertEqual(self.controller.parser.token_list, ["6", "/", "2"])
+        self.assertEqual(self.controller._parser.token_list, ["6", "/", "2"])
 
         self.controller.on_token_button_clicked("+")
         self.controller.on_token_button_clicked("4")
         self.controller.on_calculate_clicked()
 
         self.assertEqual(self.ui.resultLabel.text(), "7")
-        self.assertEqual(self.controller.parser.token_list, ["6", "/", "2", "+", "4"])
+        self.assertEqual(self.controller._parser.token_list, ["6", "/", "2", "+", "4"])
 
     def test_caret_stays_visible_when_expression_field_is_not_focused(self) -> None:
         window = CalculatorWindow()
@@ -165,7 +165,7 @@ class TestCalculatorController(unittest.TestCase):
         self.controller.on_token_button_clicked("5")
 
         self.assertEqual(self.ui.expressionInput.text(), "25")
-        self.assertEqual(self.controller.parser.token_list, ["25"])
+        self.assertEqual(self.controller._parser.token_list, ["25"])
 
     def test_angle_mode_change_recalculates_the_preserved_expression(self) -> None:
         for token in ("sin(", "9", "0", ")"):
@@ -177,7 +177,7 @@ class TestCalculatorController(unittest.TestCase):
         self.controller.on_calculate_clicked()
 
         self.assertEqual(self.ui.resultLabel.text(), format(math.sin(90), ".12g"))
-        self.assertEqual(self.controller.parser.token_list, ["sin(", "90", ")"])
+        self.assertEqual(self.controller._parser.token_list, ["sin(", "90", ")"])
 
     def test_radian_sine_of_pi_is_normalized_to_zero(self) -> None:
         self.controller.on_angle_mode_toggled(AngleMode.RADIAN)
@@ -293,7 +293,7 @@ class TestCalculatorController(unittest.TestCase):
         self.controller.on_toggle_sign_clicked(len(self.ui.expressionInput.text()))
 
         self.assertEqual(
-            self.controller.parser.token_list, ["1", "+", "-", "(", "2", "+", "3", ")"]
+            self.controller._parser.token_list, ["1", "+", "-", "(", "2", "+", "3", ")"]
         )
         self.controller.on_calculate_clicked()
         self.assertEqual(self.ui.resultLabel.text(), "-4")
@@ -320,7 +320,7 @@ class TestCalculatorController(unittest.TestCase):
         )
         self.controller.on_toggle_sign_clicked(self.ui.expressionInput.cursorPosition())
 
-        self.assertEqual(self.controller.parser.token_list, ["5"])
+        self.assertEqual(self.controller._parser.token_list, ["5"])
         self.assertEqual(self.ui.expressionInput.text(), "5")
 
     def test_invalid_expression_is_shown_in_red_result_without_replacing_input(
@@ -390,7 +390,7 @@ class TestCalculatorController(unittest.TestCase):
 
         self.controller.on_clear_clicked()
 
-        self.assertEqual(self.controller.parser.token_list, [])
+        self.assertEqual(self.controller._parser.token_list, [])
         self.assertEqual(self.ui.expressionInput.text(), "")
         self.assertEqual(self.ui.resultLabel.text(), "0")
 
@@ -402,7 +402,7 @@ class TestCalculatorController(unittest.TestCase):
 
         self.controller.on_delete_clicked(cursor_position=4)
 
-        self.assertEqual(self.controller.parser.token_list, ["7"])
+        self.assertEqual(self.controller._parser.token_list, ["7"])
         self.assertEqual(self.ui.expressionInput.text(), "7")
 
     def test_cursor_navigation_controls_and_physical_arrow_keys(self) -> None:
@@ -468,7 +468,7 @@ class TestCalculatorController(unittest.TestCase):
         self.app.processEvents()
 
         self.assertEqual(line_edit.text(), "sin( 7 )")
-        self.assertEqual(window.controller.parser.token_list, ["sin(", "7", ")"])
+        self.assertEqual(window.controller._parser.token_list, ["sin(", "7", ")"])
         window.close()
 
     def test_up_and_down_move_into_and_out_of_superscript(self) -> None:
@@ -551,7 +551,9 @@ class TestCalculatorController(unittest.TestCase):
         QTest.keyClick(target, Qt.Key.Key_6, Qt.KeyboardModifier.ShiftModifier)
         QTest.keyClick(target, Qt.Key.Key_2)
 
-        self.assertEqual(window.controller.parser.token_list, ["2", "*", "3", "^", "2"])
+        self.assertEqual(
+            window.controller._parser.token_list, ["2", "*", "3", "^", "2"]
+        )
         self.assertIs(self.app.focusWidget(), window.ui.expressionInput)
 
         QTest.keyClick(target, Qt.Key.Key_Space)
@@ -595,7 +597,7 @@ class TestCalculatorController(unittest.TestCase):
             )
             self.app.sendEvent(target, event)
 
-        self.assertEqual(window.controller.parser.token_list, ["12", "*", "^"])
+        self.assertEqual(window.controller._parser.token_list, ["12", "*", "^"])
         window.close()
 
     def test_shifted_parentheses_wrap_a_superscript_exponent_group(self) -> None:
@@ -619,7 +621,7 @@ class TestCalculatorController(unittest.TestCase):
             self.app.sendEvent(target, event)
 
         self.assertEqual(
-            window.controller.parser.token_list,
+            window.controller._parser.token_list,
             ["5", "^", "(", "5", "*", "2", ")"],
         )
         self.assertEqual(
@@ -673,7 +675,7 @@ class TestCalculatorController(unittest.TestCase):
         )
 
         self.assertEqual(
-            self.controller.parser.token_list, ["5", "^", "(", "5", "*", "32", ")"]
+            self.controller._parser.token_list, ["5", "^", "(", "5", "*", "32", ")"]
         )
         self.assertEqual(
             self.ui.expressionInput.text(), "5(5\N{MULTIPLICATION SIGN}32)"
@@ -690,11 +692,11 @@ class TestCalculatorController(unittest.TestCase):
         for key in (Qt.Key.Key_1, Qt.Key.Key_2, Qt.Key.Key_3):
             QTest.keyClick(target, key)
         QTest.keyClick(target, Qt.Key.Key_Backspace)
-        self.assertEqual(window.controller.parser.token_list, ["12"])
+        self.assertEqual(window.controller._parser.token_list, ["12"])
 
         QTest.keyClick(target, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
         QTest.keyClick(target, Qt.Key.Key_Delete)
-        self.assertEqual(window.controller.parser.token_list, [])
+        self.assertEqual(window.controller._parser.token_list, [])
         self.assertEqual(window.ui.expressionInput.text(), "")
         window.close()
 

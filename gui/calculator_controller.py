@@ -31,10 +31,10 @@ class CalculatorController:
         Edge/Base Cases: None.
         """
         # Retain the widgets and create one shared set of calculation services.
-        self.ui = ui
-        self.parser = ExpressionParser()
-        self.calc_engine = MathEngine()
-        self.error_handler = ErrorHandler()
+        self._ui = ui
+        self._parser = ExpressionParser()
+        self._calc_engine = MathEngine()
+        self._error_handler = ErrorHandler()
 
     def init_ui(self) -> None:
         """Initialize calculator display settings and angle mode.
@@ -48,16 +48,16 @@ class CalculatorController:
         """
         # Keep the engine's initial mode consistent with the currently checked button.
         mode = (
-            AngleMode.RADIAN if self.ui.radiansButton.isChecked() else AngleMode.DEGREE
+            AngleMode.RADIAN if self._ui.radiansButton.isChecked() else AngleMode.DEGREE
         )
-        self.calc_engine.set_angle_mode(mode)
+        self._calc_engine.set_angle_mode(mode)
         # Input is edited through calculator buttons so raw and rendered positions
         # can be kept synchronized by the controller.
-        self.ui.expressionInput.setReadOnly(True)
+        self._ui.expressionInput.setReadOnly(True)
         self._sync_display(0)
-        self.ui.resultLabel.setWordWrap(True)
-        self.ui.resultLabel.setAlignment(Qt.AlignmentFlag.AlignLeft)
-        self.ui.resultLabel.setSizePolicy(
+        self._ui.resultLabel.setWordWrap(True)
+        self._ui.resultLabel.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        self._ui.resultLabel.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
         self._set_result_text("0")
@@ -82,7 +82,7 @@ class CalculatorController:
 
         # Capture the current expression and translate the GUI's display cursor,
         # whose glyphs/spaces may differ from the parser's canonical text.
-        current_expression = self.parser.display_string
+        current_expression = self._parser.display_string
         raw_cursor = (
             len(current_expression)
             if cursor_position is None
@@ -96,7 +96,7 @@ class CalculatorController:
                     f"Expressions are limited to {self.MAX_EXPRESSION_LENGTH} characters."
                 )
                 return
-            exponent_cursor = self.parser.insert_exponential(raw_cursor)
+            exponent_cursor = self._parser.insert_exponential(raw_cursor)
             self._set_result_text("0")
             self._sync_display(exponent_cursor)
             return
@@ -113,7 +113,7 @@ class CalculatorController:
                     f"Expressions are limited to {self.MAX_EXPRESSION_LENGTH} characters."
                 )
                 return
-            if self.parser.apply_power(exponent, raw_cursor):
+            if self._parser.apply_power(exponent, raw_cursor):
                 self._set_result_text("0")
                 self._sync_display()
             return
@@ -125,7 +125,7 @@ class CalculatorController:
                     f"Expressions are limited to {self.MAX_EXPRESSION_LENGTH} characters."
                 )
                 return
-            self.parser.apply_reciprocal(raw_cursor)
+            self._parser.apply_reciprocal(raw_cursor)
             self._set_result_text("0")
             self._sync_display()
             return
@@ -136,7 +136,7 @@ class CalculatorController:
 
         # Account for an inter-token display space when the expression is nonempty.
         if (
-            len(current_expression) + len(token) + bool(self.parser.token_list)
+            len(current_expression) + len(token) + bool(self._parser.token_list)
             > self.MAX_EXPRESSION_LENGTH
         ):
             self._show_error(
@@ -145,9 +145,9 @@ class CalculatorController:
             return
 
         # Let the parser handle number grouping and cursor-aware insertion.
-        self.parser.add_token(token, raw_cursor)
+        self._parser.add_token(token, raw_cursor)
         self._set_result_text("0")
-        updated_expression = self.parser.display_string
+        updated_expression = self._parser.display_string
         if updated_expression == current_expression:
             # Duplicate/invalid edits may leave the expression untouched.
             next_position = raw_cursor
@@ -174,7 +174,7 @@ class CalculatorController:
         Edge/Base Cases: Cursor positions are clamped to the displayed expression.
         """
         # Save both cursor coordinate systems before mutating the parser.
-        old_display = self.ui.expressionInput.text()
+        old_display = self._ui.expressionInput.text()
         display_position = (
             len(old_display)
             if cursor_position is None
@@ -185,13 +185,13 @@ class CalculatorController:
             if cursor_position is None
             else self._display_to_raw_position(cursor_position)
         )
-        self.parser.delete_token(raw_cursor)
+        self._parser.delete_token(raw_cursor)
         # Compute the new rendered string so the visible cursor can be restored
         # relative to the changed part rather than jumping to the end.
         new_display, _, _, _ = self._expression_rendering()
         self._sync_display()
         if cursor_position is not None:
-            self.ui.expressionInput.setCursorPosition(
+            self._ui.expressionInput.setCursorPosition(
                 self._position_after_display_change(
                     old_display, new_display, display_position
                 )
@@ -249,7 +249,7 @@ class CalculatorController:
         How to Handle: Reset the cursor to the beginning of the expression.
         Edge/Base Cases: Clearing an empty expression is safe.
         """
-        self.parser.clear()
+        self._parser.clear()
         self._sync_display(0)
         self._set_result_text("0")
 
@@ -262,7 +262,7 @@ class CalculatorController:
         How to Handle: Pass the mode represented by the checked selector.
         Edge/Base Cases: None.
         """
-        self.calc_engine.set_angle_mode(mode)
+        self._calc_engine.set_angle_mode(mode)
 
     def on_calculate_clicked(self) -> None:
         """Validate and evaluate the current expression.
@@ -275,28 +275,28 @@ class CalculatorController:
         Edge/Base Cases: Empty, malformed, or mathematically invalid expressions
             are shown as user-facing errors.
         """
-        tokens = self.parser.token_list.copy()
+        tokens = self._parser.token_list.copy()
 
         # Reject malformed expressions before invoking the math engine.
-        if not self.error_handler.validate_syntax(tokens):
+        if not self._error_handler.validate_syntax(tokens):
             error = (
                 ValueError("Empty expression")
                 if not tokens
                 else SyntaxError("Invalid expression syntax.")
             )
-            _, message = self.error_handler.translate_exception(error)
+            _, message = self._error_handler.translate_exception(error)
             self._show_error(message)
             return
 
         try:
             # Reject infinities and NaN even if an operation returned them without
             # raising (for example, an overflowing exponential).
-            result = self.calc_engine.evaluate(tokens)
+            result = self._calc_engine.evaluate(tokens)
             if not math.isfinite(result):
                 raise OverflowError("The result is not finite.")
         except (ArithmeticError, TypeError, ValueError) as error:
             # Translate calculation failures into text intended for the result label.
-            _, message = self.error_handler.translate_exception(error)
+            _, message = self._error_handler.translate_exception(error)
             self._show_error(message)
             return
 
@@ -320,7 +320,7 @@ class CalculatorController:
         )
         # The parser returns a cursor when it found an operand; otherwise preserve
         # the previous cursor location.
-        updated_cursor = self.parser.toggle_sign(raw_cursor)
+        updated_cursor = self._parser.toggle_sign(raw_cursor)
         self._set_result_text("0")
         self._sync_display(raw_cursor if updated_cursor is None else updated_cursor)
 
@@ -345,7 +345,7 @@ class CalculatorController:
         How to Handle: Set the error property before refreshing the widget style.
         Edge/Base Cases: Normal results clear the error state by default.
         """
-        label = self.ui.resultLabel
+        label = self._ui.resultLabel
         # Qt style sheets may cache property-dependent styles; repolish after change.
         label.setProperty("error", is_error)
         label.style().unpolish(label)
@@ -368,8 +368,8 @@ class CalculatorController:
         """
         # Build the display from canonical tokens while retaining index mappings
         # back to the parser's space-separated string.
-        tokens = self.parser.token_list
-        canonical = self.parser.display_string
+        tokens = self._parser.token_list
+        canonical = self._parser.display_string
         rendered: list[str] = []
         script_depths: list[int] = []
         # Each canonical cursor boundary maps to a visible boundary and vice versa.
@@ -517,8 +517,8 @@ class CalculatorController:
         """
         display, raw_to_display, _, script_ranges = self._expression_rendering()
         # Refresh both visible text and its superscript styling metadata together.
-        self.ui.expressionInput.setText(display)
-        self.ui.expressionInput.set_script_ranges(script_ranges)
+        self._ui.expressionInput.setText(display)
+        self._ui.expressionInput.set_script_ranges(script_ranges)
         if raw_cursor_position is None:
             # Default button actions place the caret after the latest input.
             position = len(display)
@@ -527,7 +527,7 @@ class CalculatorController:
             # are hidden, so translate through the precomputed mapping.
             raw_position = max(0, min(raw_cursor_position, len(raw_to_display) - 1))
             position = raw_to_display[raw_position]
-        self.ui.expressionInput.setCursorPosition(position)
+        self._ui.expressionInput.setCursorPosition(position)
 
     @staticmethod
     def _inserted_token_cursor(

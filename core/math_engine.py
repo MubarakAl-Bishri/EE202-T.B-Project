@@ -28,9 +28,19 @@ class MathEngine:
         How to Handle: Change the angle mode with `set_angle_mode` when needed.
         Edge/Base Cases: None.
         """
-        self.current_result: float = 0.0
+        self._current_result: float = 0.0
         # Calculator trigonometric buttons use degrees unless the user selects radians.
-        self.angle_mode: AngleMode = AngleMode.DEGREE  # Default to degrees
+        self._angle_mode: AngleMode = AngleMode.DEGREE  # Default to degrees
+
+    @property
+    def current_result(self) -> float:
+        """Return the most recent successful calculation result."""
+        return self._current_result
+
+    @property
+    def angle_mode(self) -> AngleMode:
+        """Return the angle mode used for trigonometric calculations."""
+        return self._angle_mode
 
     def evaluate(self, token_list: list[str]) -> float:
         """
@@ -161,7 +171,7 @@ class MathEngine:
             final_result = 0.0
 
         # Save the result for chained calculations.
-        self.current_result = final_result
+        self._current_result = final_result
 
         return final_result
 
@@ -353,7 +363,7 @@ class MathEngine:
         How to Handle: Set the mode before evaluating trigonometric functions.
         Edge/Base Cases: None.
         """
-        self.angle_mode = mode
+        self._angle_mode = mode
 
     def execute_trig(self, func: MathFunction, val: float) -> float:
         """

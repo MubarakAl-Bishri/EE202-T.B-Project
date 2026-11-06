@@ -26,8 +26,7 @@ class ExpressionParser:
         Side Effects: Creates an empty internal token list.
         How to Handle: Start each new parser instance with no expression tokens.
         """
-        self.tokens: list[str] = []
-        pass
+        self._tokens: list[str] = []
 
     def add_token(self, token: str, cursor_position: int | None = None) -> None:
         """
@@ -48,7 +47,7 @@ class ExpressionParser:
         # Handle cursor position
         if cursor_position is not None:
             # The space between tokens is not represented in the token list, so we need to map the cursor position to the correct token index.
-            display = " ".join(self.tokens)
+            display = " ".join(self._tokens)
             # ignore out-of-bounds cursor positions, less than 0 or greater than the length of the display string
             if cursor_position < 0 or cursor_position > len(display):
                 return
@@ -56,7 +55,7 @@ class ExpressionParser:
             start = 0
             # enumerate is a built-in function that returns both the index and the value of each item in an iterable, in this case, the tokens list. This allows us to keep track of the position of each token as we iterate through them.
             # This loop link the tokens list with the display string, allowing us to determine where to insert the new token based on the cursor position.
-            for i, old_token in enumerate(self.tokens):
+            for i, old_token in enumerate(self._tokens):
                 # The end position of the current token in the display string is calculated by adding the length of the old_token to the start position.
                 # This is necessary because the display string is a concatenation of all tokens with spaces in between, so we need to account for the length of each token to find its position in the display string.
                 end = start + len(old_token)
@@ -90,7 +89,7 @@ class ExpressionParser:
                             new_token = "0" + new_token
 
                         # Add the new token to the tokens list, replacing the old token at index i.
-                        self.tokens[i] = new_token
+                        self._tokens[i] = new_token
 
                     # Non numeric tokens (like operators or function names)
                     # Are handled by splitting the old_token at the offset and inserting the new token in between.
@@ -106,48 +105,48 @@ class ExpressionParser:
                         if right.startswith("."):
                             right = "0" + right
                         # "123" cursor at 1, token = "+" -> "1+23" so token list becomes ["1", "+", "23"], it was one token and now its three
-                        self.tokens[i : i + 1] = [left, token, right]
+                        self._tokens[i : i + 1] = [left, token, right]
 
                     # If the cursor is at the start of the old_token, we insert the new token before it. If it's at the end, we insert it after.
                     elif offset == 0:
-                        self.tokens.insert(i, token)
+                        self._tokens.insert(i, token)
 
                     elif offset == len(old_token):
-                        self.tokens.insert(i + 1, token)
+                        self._tokens.insert(i + 1, token)
 
                     return
                 # moving the start position to the end of the current token plus one for the space that will be added when joining tokens for display.
                 start = end + 1
             # If the cursor position is beyond the last token, we append the new token to the end of the tokens list.
             # it ignore if the loop fails to find a valid insertion point, which can happen if the cursor is at the very end of the display string.
-            if self.tokens:
+            if self._tokens:
                 return
         # Handle the case where the cursor position is not specified or the tokens list is empty.
-        if self.tokens == []:
+        if self._tokens == []:
             if token == ".":
-                self.tokens.append("0.")
+                self._tokens.append("0.")
             else:
-                self.tokens.append(token)
+                self._tokens.append(token)
             return
 
         # Maybe what you inserted when the list is empty is a full token like "sin(" or "cos(" or "tan(" or "log(" or "ln(" or "sqrt(" or "π" or "e" or a number like "3" or "4.5" or an operator like "+" or "-" or "*" or "/" or "^"
         # so we need to check if the last token is a number or a constant, and if the new token is a number or a decimal point, we concatenate them. Otherwise, we just append the new token to the list.
-        last_token = self.tokens[-1]
+        last_token = self._tokens[-1]
         # Check if the last token is a valid number or constant, and if the new token is a valid number or a decimal point.
         # If so, concatenate them. Otherwise, append the new token to the list.
         if (is_valid_num and last_token.lstrip("-").replace(".", "").isdigit()) or (
             token == "." and "." not in last_token and last_token.lstrip("-").isdigit()
         ):
-            self.tokens[-1] += token
+            self._tokens[-1] += token
 
         elif token == "." and "." in last_token:
             return
 
         elif token == ".":
-            self.tokens.append("0.")
+            self._tokens.append("0.")
 
         else:
-            self.tokens.append(token)
+            self._tokens.append(token)
 
     def delete_token(self, cursor_position: int | None = None) -> None:
         """
@@ -166,7 +165,7 @@ class ExpressionParser:
         """
         # Guard clause: empty token list
         # An empty expression has no token to remove, so there is nothing to mutate.
-        if not self.tokens:
+        if not self._tokens:
             return
 
         # Cursor positions are measured in the joined display string, including
@@ -190,7 +189,7 @@ class ExpressionParser:
         # Track each token's start in the display string as tokens are traversed.
         current_pos = 0
 
-        for i, token in enumerate(self.tokens):
+        for i, token in enumerate(self._tokens):
             # Token boundaries exclude the space displayed after each token.
             token_start = current_pos
             token_end = current_pos + len(token)
@@ -208,7 +207,7 @@ class ExpressionParser:
                 # matching close parenthesis rather than leaving an invalid fragment.
                 if self._is_function_token(token):
                     close_index = self._matching_close(i)
-                    del self.tokens[
+                    del self._tokens[
                         i : close_index + 1 if close_index is not None else i + 1
                     ]
                     return
@@ -218,13 +217,13 @@ class ExpressionParser:
                     new_token = token[:rel_idx] + token[rel_idx + 1 :]
                     # A lone sign is not a useful numeric token, so remove it too.
                     if new_token and new_token != "-":
-                        self.tokens[i] = new_token
+                        self._tokens[i] = new_token
                     else:
-                        self.tokens.pop(i)
+                        self._tokens.pop(i)
                 else:
                     # Operators, function fragments, and single-character numbers
                     # are represented by one indivisible parser token.
-                    self.tokens.pop(i)
+                    self._tokens.pop(i)
                 return
 
             # Skip the display-only separator before considering the next token.
@@ -257,7 +256,7 @@ class ExpressionParser:
         How to Handle: Remove all tokens without replacing the parser instance.
         Edge/Base Cases: Clearing an already empty expression is safe.
         """
-        self.tokens.clear()
+        self._tokens.clear()
 
     @property
     def display_string(self) -> str:
@@ -269,19 +268,19 @@ class ExpressionParser:
         How to Handle: Join the current tokens without changing the token list.
         Edge/Base Cases: An empty token list produces an empty string.
         """
-        return " ".join(self.tokens)
+        return " ".join(self._tokens)
 
     @property
     def token_list(self) -> list[str]:
         """
         Purpose: Returns the finalized, grouped list of components for the MathEngine.
         Inputs: None.
-        Outputs: list[str] - The parser's internal token list.
+        Outputs: list[str] - A copy of the parser's tokens.
         Side Effects: None.
-        How to Handle: Read the grouped tokens for evaluation or editing.
-        Edge/Base Cases: The returned list is the internal mutable list.
+        How to Handle: Read the grouped tokens without exposing parser state.
+        Edge/Base Cases: Mutating the returned list does not change parser state.
         """
-        return self.tokens
+        return self._tokens.copy()
 
     @staticmethod
     def _is_function_token(token: str) -> bool:
@@ -341,10 +340,10 @@ class ExpressionParser:
         # Count every opening construct so nested function calls and parentheses
         # share the same matching logic.
         depth = 0
-        for index in range(start, len(self.tokens)):
-            if self._is_opening_token(self.tokens[index]):
+        for index in range(start, len(self._tokens)):
+            if self._is_opening_token(self._tokens[index]):
                 depth += 1
-            elif self.tokens[index] == ")":
+            elif self._tokens[index] == ")":
                 depth -= 1
                 # The first return to depth zero closes the requested construct.
                 if depth == 0:
@@ -365,14 +364,14 @@ class ExpressionParser:
         # Map every token index to its range in the space-separated display text.
         offsets: list[tuple[int, int]] = []
         position = 0
-        for token in self.tokens:
+        for token in self._tokens:
             offsets.append((position, position + len(token)))
             # Account for the separator that display_string inserts after this token.
             position += len(token) + 1
 
         # Each span stores token start/end, display start/end, and group status.
         spans = []
-        for index, token in enumerate(self.tokens):
+        for index, token in enumerate(self._tokens):
             if self._is_opening_token(token):
                 close_index = self._matching_close(index)
                 if close_index is not None:
@@ -401,12 +400,12 @@ class ExpressionParser:
             for base_span in tuple(spans):
                 base_start, base_end = base_span[:2]
                 # A span is a power base only when '^' immediately follows it.
-                if base_end >= len(self.tokens) or self.tokens[base_end] != "^":
+                if base_end >= len(self._tokens) or self._tokens[base_end] != "^":
                     continue
 
                 # A leading sign belongs to the exponent operand, not to the operator.
                 exponent_start = base_end + 1
-                if exponent_start < len(self.tokens) and self.tokens[
+                if exponent_start < len(self._tokens) and self._tokens[
                     exponent_start
                 ] in {"+", "-"}:
                     exponent_start += 1
@@ -442,7 +441,7 @@ class ExpressionParser:
             the nearest span.
         Edge/Base Cases: Empty expressions and a trailing operator have no target.
         """
-        if not self.tokens:
+        if not self._tokens:
             return None
         if cursor_position is None:
             # Default edits to the final operand when no cursor was supplied.
@@ -466,7 +465,7 @@ class ExpressionParser:
         if containing_operands:
             return min(containing_operands, key=lambda span: span[3] - span[2])
 
-        if cursor_position == len(self.display_string) and self.tokens[-1] in {
+        if cursor_position == len(self.display_string) and self._tokens[-1] in {
             "+",
             "-",
             "*",
@@ -497,13 +496,13 @@ class ExpressionParser:
         Edge/Base Cases: An empty expression becomes a leading minus; an unmatched
             operator position may have no operand to toggle.
         """
-        if not self.tokens:
+        if not self._tokens:
             # A sign button on an empty display starts a negative expression.
-            self.tokens = ["-"]
+            self._tokens = ["-"]
             return 1
-        if self.tokens == ["-"]:
+        if self._tokens == ["-"]:
             # Pressing the sign button again cancels the just-entered leading sign.
-            self.tokens.clear()
+            self._tokens.clear()
             return 0
 
         # Resolve the cursor to a complete literal or grouped expression first.
@@ -519,45 +518,45 @@ class ExpressionParser:
             sign_is_unary = sign_index == 0 or (
                 sign_index > 0
                 and (
-                    self.tokens[sign_index - 1] in {"+", "-", "*", "/", "^", "("}
-                    or self._is_opening_token(self.tokens[sign_index - 1])
+                    self._tokens[sign_index - 1] in {"+", "-", "*", "/", "^", "("}
+                    or self._is_opening_token(self._tokens[sign_index - 1])
                 )
             )
-            if sign_index >= 0 and self.tokens[sign_index] == "-" and sign_is_unary:
-                self.tokens.pop(sign_index)
+            if sign_index >= 0 and self._tokens[sign_index] == "-" and sign_is_unary:
+                self._tokens.pop(sign_index)
                 end -= 1
                 # Recompute the cursor location after removing the separate sign.
-                return len(" ".join(self.tokens[:end]))
+                return len(" ".join(self._tokens[:end]))
 
-            token = self.tokens[start]
+            token = self._tokens[start]
             if token.startswith("-"):
                 # Remove an existing sign stored inside the number token.
-                self.tokens[start] = token[1:]
+                self._tokens[start] = token[1:]
             elif token.startswith("+"):
                 # Replace an explicit positive sign instead of stacking signs.
-                self.tokens[start] = f"-{token[1:]}"
+                self._tokens[start] = f"-{token[1:]}"
             else:
                 # Store the toggled sign with the numeric token.
-                self.tokens[start] = f"-{token}"
-            return len(" ".join(self.tokens[: start + 1]))
+                self._tokens[start] = f"-{token}"
+            return len(" ".join(self._tokens[: start + 1]))
 
         # For grouped or compound operands, signs are separate parser tokens.
         sign_index = start - 1
         sign_is_unary = sign_index == 0 or (
             sign_index > 0
             and (
-                self.tokens[sign_index - 1] in {"+", "-", "*", "/", "^", "("}
-                or self._is_opening_token(self.tokens[sign_index - 1])
+                self._tokens[sign_index - 1] in {"+", "-", "*", "/", "^", "("}
+                or self._is_opening_token(self._tokens[sign_index - 1])
             )
         )
-        if sign_index >= 0 and self.tokens[sign_index] == "-" and sign_is_unary:
-            self.tokens.pop(sign_index)
+        if sign_index >= 0 and self._tokens[sign_index] == "-" and sign_is_unary:
+            self._tokens.pop(sign_index)
             end -= 1
         else:
-            self.tokens.insert(start, "-")
+            self._tokens.insert(start, "-")
             end += 1
         # Return the cursor immediately after the modified operand.
-        return len(" ".join(self.tokens[:end]))
+        return len(" ".join(self._tokens[:end]))
 
     def apply_power(self, exponent: int, cursor_position: int | None = None) -> bool:
         """Apply a power shortcut to the complete operand at the cursor.
@@ -577,11 +576,11 @@ class ExpressionParser:
         start, end, _, _, _ = span
         # Compound powers and negative literals need parentheses to preserve
         # the intended order of operations when the new power is appended.
-        needs_grouping = "^" in self.tokens[start:end]
+        needs_grouping = "^" in self._tokens[start:end]
         if (
             end == start + 1
-            and self.tokens[start].startswith("-")
-            and self._is_operand_token(self.tokens[start])
+            and self._tokens[start].startswith("-")
+            and self._is_operand_token(self._tokens[start])
         ):
             needs_grouping = True
 
@@ -590,19 +589,19 @@ class ExpressionParser:
         sign_is_unary = sign_index == 0 or (
             sign_index > 0
             and (
-                self.tokens[sign_index - 1] in {"+", "-", "*", "/", "^", "("}
-                or self._is_opening_token(self.tokens[sign_index - 1])
+                self._tokens[sign_index - 1] in {"+", "-", "*", "/", "^", "("}
+                or self._is_opening_token(self._tokens[sign_index - 1])
             )
         )
-        if sign_index >= 0 and self.tokens[sign_index] == "-" and sign_is_unary:
+        if sign_index >= 0 and self._tokens[sign_index] == "-" and sign_is_unary:
             start = sign_index
             needs_grouping = True
 
         if needs_grouping:
             # Replace the full base with a parenthesized power expression.
-            self.tokens[start:end] = [
+            self._tokens[start:end] = [
                 "(",
-                *self.tokens[start:end],
+                *self._tokens[start:end],
                 ")",
                 "^",
                 str(exponent),
@@ -610,7 +609,7 @@ class ExpressionParser:
             return True
 
         # A single positive operand can take the exponent directly.
-        self.tokens[end:end] = ["^", str(exponent)]
+        self._tokens[end:end] = ["^", str(exponent)]
         return True
 
     def apply_reciprocal(self, cursor_position: int | None = None) -> None:
@@ -625,25 +624,25 @@ class ExpressionParser:
         """
         span = self._find_operand_span(cursor_position)
         if span is None:
-            if not self.tokens:
+            if not self._tokens:
                 # Begin an empty reciprocal template; the user can enter its value.
-                self.tokens.extend(["1", "/", "("])
+                self._tokens.extend(["1", "/", "("])
                 return
 
-            insertion_index = len(self.tokens)
-            if self.tokens[-1] in {"+", "-", "*", "/", "^"}:
+            insertion_index = len(self._tokens)
+            if self._tokens[-1] in {"+", "-", "*", "/", "^"}:
                 # After an operator, a reciprocal is the next operand.
-                self.tokens[insertion_index:insertion_index] = ["1", "/", "("]
+                self._tokens[insertion_index:insertion_index] = ["1", "/", "("]
             else:
                 # After an existing operand, multiply by the new reciprocal.
-                self.tokens.extend(["*", "1", "/", "("])
+                self._tokens.extend(["*", "1", "/", "("])
             return
 
         start, end, _, _, _ = span
         # Keep a unary minus inside the reciprocal's grouped operand.
         sign_index = start - 1
-        if sign_index >= 0 and self.tokens[sign_index] == "-":
-            sign_is_unary = sign_index == 0 or self.tokens[sign_index - 1] in {
+        if sign_index >= 0 and self._tokens[sign_index] == "-":
+            sign_is_unary = sign_index == 0 or self._tokens[sign_index - 1] in {
                 "+",
                 "-",
                 "*",
@@ -655,7 +654,7 @@ class ExpressionParser:
                 start = sign_index
 
         # Replace the selected operand with an editable 1/(operand) structure.
-        self.tokens[start:end] = ["1", "/", "(", *self.tokens[start:end], ")"]
+        self._tokens[start:end] = ["1", "/", "(", *self._tokens[start:end], ")"]
 
     def insert_exponential(self, cursor_position: int | None = None) -> int:
         """Insert an exponential base and exponent operator.
@@ -678,8 +677,8 @@ class ExpressionParser:
 
         # Find whether the cursor is inside a token or between two tokens.
         token_start = 0
-        insertion_index = len(self.tokens)
-        for index, token in enumerate(self.tokens):
+        insertion_index = len(self._tokens)
+        for index, token in enumerate(self._tokens):
             token_end = token_start + len(token)
             if token_start <= cursor_position <= token_end:
                 offset = cursor_position - token_start
@@ -690,10 +689,10 @@ class ExpressionParser:
                     replacement = [left, "e", "^"]
                     if right:
                         replacement.append(right)
-                    self.tokens[index : index + 1] = replacement
+                    self._tokens[index : index + 1] = replacement
                     caret_index = index + 2
                     # Return the display position just after the inserted '^'.
-                    return len(" ".join(self.tokens[: caret_index + 1]))
+                    return len(" ".join(self._tokens[: caret_index + 1]))
                 # At a token boundary, choose the adjacent token insertion slot.
                 insertion_index = index if offset == 0 else index + 1
                 break
@@ -706,8 +705,8 @@ class ExpressionParser:
             token_start = token_end + 1
 
         # Insert the exponential template in the resolved slot.
-        self.tokens[insertion_index:insertion_index] = ["e", "^"]
-        return len(" ".join(self.tokens[: insertion_index + 2]))
+        self._tokens[insertion_index:insertion_index] = ["e", "^"]
+        return len(" ".join(self._tokens[: insertion_index + 2]))
 
     def set_tokens_from_result(self, result: float) -> None:
         """
@@ -720,7 +719,7 @@ class ExpressionParser:
         - Formatting floating-point numbers to avoid unnecessary trailing zeros on the display (e.g., safely converting "10.0" to "10").
         """
         # Use an integer string for whole-valued results to avoid a trailing '.0'.
-        self.tokens = [str(int(result)) if result.is_integer() else str(result)]
+        self._tokens = [str(int(result)) if result.is_integer() else str(result)]
 
     def to_sympy_expr(self) -> sympy.Expr:
         """Convert the current tokenized expression to a SymPy expression.
