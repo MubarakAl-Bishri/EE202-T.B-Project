@@ -1,25 +1,57 @@
-# Title - Team B - 2026 - KAU
-# Team Members
-## Try to fix your name spelling and push the result so that every one can see it.DO NOT USE A BRANCH FOR THAT, DIRECT PUSH ONLY
+# Scientific Calculator — Team B, 2026
+
+## Team
+
 - Mubarak Ismail Al-Bishri
-- Mohammad Almenhali (fixed)
+- Mohammad Almenhali
 - Naeif
 - Meshal Saud Alharbi
 - Abdulrahman Almalki
 
-## 🛠️ Code Quality & Dependency Management
+## Overview
 
-This project uses a unified configuration setup to enforce clean code standards and sync workspace environments across the team. We use **Ruff** for lightning-fast PEP 8 linting and formatting, alongside **uv** to manage packages natively via `pyproject.toml` (replacing legacy `requirements.txt` and `ruff.toml` layouts).
+A desktop scientific calculator built with Python and PyQt6. The calculator
+interface is connected to the expression parser, math engine, and error handler.
 
-### 🐍 Virtual Environment (`venv`)
+### Available now
 
-Before installing dependencies, create and activate a local Python virtual environment so project packages stay isolated from your global Python installation.
+- Basic arithmetic, parentheses, powers, and constants (`π` and `e`)
+- Trigonometric and inverse trigonometric functions
+- Logarithms, exponentials, square roots, squares, cubes, and reciprocals
+- Degree and radian angle modes (degrees are selected by default)
+- On-screen expression entry, cursor-aware insertion, backspace, clear, and sign
+  toggle
+- Superscript display for powers and shortcuts for squaring/cubing the current
+  operand
+- The `eˣ` key inserts `e^` and places the cursor where you can enter the
+  exponent
+- Square-root entry without a placeholder, and reciprocal input as an explicit
+  ratio
+- Mouse, physical keyboard, and on-screen arrow cursor navigation
+- Formatted results, near-zero cleanup, and recalculation in the selected angle
+  mode
+- Validation and calculation errors are shown in the result area in red, without
+  pop-up dialogs; press **Enter** or **=** to validate and calculate
+
+The Home and Calculator workspaces are available. The Linear Solver, System
+Solver, Function Plotter, and Calculus Engine are shown in the navigation but
+are not implemented yet.
+
+## Requirements
+
+- Python 3.14 or newer
+- [`uv`](https://docs.astral.sh/uv/)
+
+The project dependencies, including PyQt6 and SymPy, are declared in
+`pyproject.toml` and pinned in `uv.lock`.
+
+## Setup and launch
+
+Create and activate a local virtual environment:
 
 ```bash
 python3 -m venv .venv
 ```
-
-Activate it depending on your shell:
 
 ```bash
 # macOS / Linux
@@ -29,38 +61,74 @@ source .venv/bin/activate
 .venv\Scripts\Activate.ps1
 ```
 
-After activation, verify it is active:
+Install `uv` if it is not already available, then synchronize the project
+environment from the dependency manifest and lockfile:
 
 ```bash
-python --version
-which python
+pip install uv
+uv sync
 ```
 
-You should see the Python interpreter path pointing to `.venv`.
+You can confirm the active interpreter with `python --version` and
+`which python` (on Windows, use `where python`).
 
-### 🚀 Quick Start for Team Members
+Launch the desktop application:
 
-When you first clone this repository, do not use `pip install`. Instead, follow these steps to sync your local environment:
+```bash
+uv run python main.py
+```
 
-1. **Activate your environment:** Ensure your local virtual environment (`.venv`) is active.
-2. **Install the environment manager:** 
-   ```bash
-   pip install uv
-   ```
-3. **Sync all dependencies & tools:** Run the sync engine to instantly download core application dependencies and development frameworks (`ruff`, `pre-commit`):
-   ```bash
-   uv sync
-   ```
-4. **Register automation hooks:** Initialize the pre-commit script architecture to ensure unformatted code cannot leave your machine:
-   ```bash
-   pre-commit install
-   ```
+Select **Calculator** from the navigation to open the calculator. Enter
+expressions with the on-screen keypad. Use **DEG/RAD** to change the angle mode,
+or the physical keyboard while the window is active: digits and `+`, `-`, `/`,
+**Shift+8** (`*`), and **Shift+6** (`^`) enter expression tokens; **←/→** move
+the cursor; **Enter** or **Space** calculate. **⌫** deletes at the cursor, **C**
+clears, and **Ctrl/Command+A** followed by **Backspace/Delete** clears the full
+expression. **=** evaluates. The expression remains available after evaluation:
+pressing **=**, **Enter**, or **Space** again recalculates it in the current
+angle mode, and further input edits or extends the existing expression.
 
----
+## Tests and code quality
 
-### 🎨 Editor Setup (VS Code Auto-Save)
+Run the test suite:
 
-To ensure your code formats automatically every time you save, confirm you have the official **Ruff** extension by *Astral Software* installed, and ensure your workspace includes a `.vscode/settings.json` file containing:
+```bash
+uv run python -m unittest discover -v
+```
+
+Run Ruff checks:
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+```
+
+To format the project:
+
+```bash
+uv run ruff format .
+```
+
+## Project layout
+
+- `core/` — expression parsing, mathematical evaluation, enums, and error
+  handling
+- `gui/` — generated PyQt6 interface, GUI refinements, and calculator
+  controller
+- `qt_designer/` — Qt Designer form and application stylesheet
+- `tests/` — unit and GUI-controller tests
+- `main.py` — application entry point and signal wiring
+
+When changing the Qt Designer form, regenerate the Python UI module with:
+
+```bash
+uv run pyuic6 qt_designer/ui.ui -o gui/ui.py
+```
+
+## Development setup
+
+For automatic formatting in VS Code, install the official Ruff extension and
+use these workspace settings in `.vscode/settings.json`:
 
 ```json
 {
@@ -74,25 +142,41 @@ To ensure your code formats automatically every time you save, confirm you have 
     }
 }
 ```
-*Note: Please **uninstall or disable** legacy extensions like `autopep8` or `Black` for Python files to avoid formatting conflicts.*
 
----
+Disable other Python formatters such as autopep8 or Black in VS Code to avoid
+conflicting format-on-save behavior.
 
-### 📋 Everyday Commands Workflow
+Enable the configured pre-commit hooks with:
 
-#### 1. Code Quality Control
-While your editor handles auto-saving, you can scan or clean your entire codebase manually via your terminal at any time:
-* **Check and Auto-Fix Rules:** `ruff check --fix .`
-* **Enforce Layout Style:** `ruff format .`
+```bash
+uv run pre-commit install
+```
 
-#### 2. Managing Dependencies
-Do not edit `pyproject.toml` manually or use `pip install`. Use the `uv` CLI to track versions and lock them automatically:
-* **Add a production package:** `uv add <package_name>` (e.g., `uv add pandas`)
-* **Add a development tool:** `uv add --dev <tool_name>` (e.g., `uv add pytest`)
-* **Remove a package safely:** `uv remove <package_name>`
-#### 3. Managing UI
-* **Convert the Qt Designer form to Python:** `pyuic6 qt_designer/ui.ui -o gui/ui.py`
+Manage dependencies with `uv` so `pyproject.toml` and `uv.lock` stay in sync:
 
-### 🚧 Future Work
+```bash
+uv add <package>
+uv add --dev <package>
+uv remove <package>
+```
 
-- Add custom physical-keyboard input for the calculator expression field. The field is currently read-only so expressions can only be entered with the on-screen controls; re-enable keyboard text entry after keyboard input is connected to the expression parser.
+Do not install project dependencies with `pip`; use `uv` so the manifest and
+lockfile remain synchronized.
+
+### Handy commands
+
+```bash
+# Check and automatically fix lint issues
+uv run ruff check --fix .
+
+# Format Python files
+uv run ruff format .
+
+# Regenerate the Python UI after editing the Qt Designer form
+uv run pyuic6 qt_designer/ui.ui -o gui/ui.py
+```
+
+## Planned work
+
+- Implement the linear and system solvers, function plotter, and calculus
+  workspace.

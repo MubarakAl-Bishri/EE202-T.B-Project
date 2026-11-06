@@ -1,0 +1,506 @@
+import math
+import os
+import unittest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PyQt6.QtCore import QEvent, Qt
+from PyQt6.QtGui import QColor, QImage, QKeyEvent
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication, QMainWindow
+
+from core import AngleMode
+from gui.calculator_controller import CalculatorController
+from gui.ui import Ui_ScientificCalculatorWindow
+from main import CalculatorWindow
+
+
+class TestCalculatorController(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self) -> None:
+        self.window = QMainWindow()
+        self.ui = Ui_ScientificCalculatorWindow()
+        self.ui.setupUi(self.window)
+        self.controller = CalculatorController(self.ui)
+        self.controller.init_ui()
+
+    def test_keypad_input_updates_expression_and_cursor(self) -> None:
+        self.controller.on_token_button_clicked("1", 0)
+        self.controller.on_token_button_clicked("+", 1)
+        self.controller.on_token_button_clicked("2", 3)
+
+        self.assertEqual(self.controller.parser.token_list, ["1", "+", "2"])
+        self.assertEqual(self.ui.expressionInput.text(), "1 + 2")
+        self.assertEqual(self.ui.expressionInput.cursorPosition(), 5)
+
+    def test_multiple_insertions_at_cursor_preserve_the_insertion_point(self) -> None:
+        for token in ("1", "2", "3", "4"):
+            self.controller.on_token_button_clicked(token)
+
+        self.controller.on_token_button_clicked("9", 2)
+        self.controller.on_token_button_clicked(
+            "8", self.ui.expressionInput.cursorPosition()
+        )
+
+        self.assertEqual(self.ui.expressionInput.text(), "129834")
+        self.assertEqual(self.ui.expressionInput.cursorPosition(), 4)
+
+    def test_evaluate_displays_answer_and_supports_chaining(self) -> None:
+        for token in ("6", "/", "2"):
+            self.controller.on_token_button_clicked(token)
+
+        self.assertEqual(self.ui.expressionInput.text(), "6 ÷ 2")
+        self.controller.on_calculate_clicked()
+
+        self.assertEqual(self.ui.resultLabel.text(), "3")
+        self.assertEqual(self.controller.parser.token_list, ["6", "/", "2"])
+
+        self.controller.on_token_button_clicked("+")
+        self.controller.on_token_button_clicked("4")
+        self.controller.on_calculate_clicked()
+
+        self.assertEqual(self.ui.resultLabel.text(), "7")
+        self.assertEqual(self.controller.parser.token_list, ["6", "/", "2", "+", "4"])
+
+    def test_keypad_clicks_keep_expression_field_focused_for_caret(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        window.ui.digit1Button.click()
+        self.app.processEvents()
+
+        self.assertEqual(window.ui.expressionInput.cursorPosition(), 1)
+
+        line_edit = window.ui.expressionInput
+        line_edit.clearFocus()
+        line_edit._caret_animation.setCurrentTime(0)
+        self.assertFalse(line_edit.hasFocus())
+        image = QImage(line_edit.size(), QImage.Format.Format_ARGB32)
+        image.fill(Qt.GlobalColor.transparent)
+        line_edit.render(image)
+        cursor_rect = line_edit.cursorRect()
+        caret_color = QColor("#60A5FA")
+        visible_caret = any(
+            image.pixelColor(x, y) == caret_color
+            for x in range(max(0, cursor_rect.x() - 2), cursor_rect.x() + 5)
+            for y in range(cursor_rect.top() + 1, cursor_rect.bottom())
+        )
+        self.assertTrue(visible_caret)
+        window.close()
+
+    def test_expression_and_result_are_left_aligned(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        self.assertEqual(
+            window.ui.expressionInput.alignment()
+            & Qt.AlignmentFlag.AlignHorizontal_Mask,
+            Qt.AlignmentFlag.AlignLeft,
+        )
+        self.assertEqual(
+            window.ui.resultLabel.alignment() & Qt.AlignmentFlag.AlignHorizontal_Mask,
+            Qt.AlignmentFlag.AlignLeft,
+        )
+        window.close()
+
+    def test_long_error_message_wraps_in_available_result_width(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        label = window.ui.resultLabel
+        label.setFixedWidth(150)
+        label.setText("This error message wraps onto another line")
+        self.app.processEvents()
+
+        self.assertTrue(label.wordWrap())
+        self.assertGreater(label.height(), label.fontMetrics().height())
+        window.close()
+
+    def test_caret_position_matches_the_left_aligned_text_boundary(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        line_edit = window.ui.expressionInput
+        line_edit.setText("12 + 34")
+        for position in range(len(line_edit.text()) + 1):
+            line_edit.setCursorPosition(position)
+            expected_x = (
+                line_edit.contentsRect().left()
+                + 1
+                + line_edit.fontMetrics().horizontalAdvance(line_edit.text()[:position])
+            )
+            self.assertEqual(line_edit.cursorRect().left(), expected_x)
+        window.close()
+
+    def test_new_number_after_answer_appends_to_the_previous_term(self) -> None:
+        self.controller.on_token_button_clicked("2")
+        self.controller.on_calculate_clicked()
+        self.controller.on_token_button_clicked("5")
+
+        self.assertEqual(self.ui.expressionInput.text(), "25")
+        self.assertEqual(self.controller.parser.token_list, ["25"])
+
+    def test_angle_mode_change_recalculates_the_preserved_expression(self) -> None:
+        for token in ("sin(", "9", "0", ")"):
+            self.controller.on_token_button_clicked(token)
+
+        self.controller.on_calculate_clicked()
+        self.assertEqual(self.ui.resultLabel.text(), "1")
+        self.controller.on_angle_mode_toggled(AngleMode.RADIAN)
+        self.controller.on_calculate_clicked()
+
+        self.assertEqual(self.ui.resultLabel.text(), format(math.sin(90), ".12g"))
+        self.assertEqual(self.controller.parser.token_list, ["sin(", "90", ")"])
+
+    def test_radian_sine_of_pi_is_normalized_to_zero(self) -> None:
+        self.controller.on_angle_mode_toggled(AngleMode.RADIAN)
+        for token in ("sin(", "π", ")"):
+            self.controller.on_token_button_clicked(token)
+
+        self.controller.on_calculate_clicked()
+
+        self.assertEqual(self.ui.resultLabel.text(), "0")
+
+    def test_power_shortcuts_use_the_previous_operand_and_render_superscripts(
+        self,
+    ) -> None:
+        for token in ("5", "x²("):
+            self.controller.on_token_button_clicked(token)
+
+        self.assertEqual(self.ui.expressionInput.text(), "5²")
+        self.controller.on_calculate_clicked()
+        self.assertEqual(self.ui.resultLabel.text(), "25")
+
+        self.controller.on_clear_clicked()
+        for token in ("2", "x³("):
+            self.controller.on_token_button_clicked(token)
+
+        self.assertEqual(self.ui.expressionInput.text(), "2³")
+        self.controller.on_calculate_clicked()
+        self.assertEqual(self.ui.resultLabel.text(), "8")
+
+    def test_exponential_button_starts_an_e_power_and_accepts_exponent_input(
+        self,
+    ) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        window.ui.exponentialButton.click()
+        self.assertEqual(window.ui.expressionInput.text(), "e^")
+        self.assertEqual(window.ui.expressionInput.cursorPosition(), 2)
+
+        window.ui.digit2Button.click()
+        window.ui.equalsButton.click()
+
+        self.assertEqual(window.ui.expressionInput.text(), "e²")
+        self.assertEqual(window.ui.resultLabel.text(), format(math.e**2, ".12g"))
+        window.close()
+
+    def test_square_root_button_opens_a_root_without_placeholder_x(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        self.assertEqual(window.ui.squareRootButton.text(), "√")
+        window.ui.squareRootButton.click()
+        window.ui.digit9Button.click()
+        window.ui.closeParenthesisButton.click()
+        window.ui.equalsButton.click()
+
+        self.assertEqual(window.ui.expressionInput.text(), "√( 9 )")
+        self.assertEqual(window.ui.resultLabel.text(), "3")
+        window.close()
+
+    def test_reciprocal_button_builds_a_ratio_for_new_denominator(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        window.ui.reciprocalButton.click()
+        window.ui.digit4Button.click()
+        window.ui.closeParenthesisButton.click()
+        window.ui.equalsButton.click()
+
+        self.assertEqual(window.ui.expressionInput.text(), "1 ÷ ( 4 )")
+        self.assertEqual(window.ui.resultLabel.text(), "0.25")
+        window.close()
+
+    def test_reciprocal_button_wraps_the_current_operand_as_a_ratio(self) -> None:
+        self.controller.on_token_button_clicked("4")
+        self.controller.on_token_button_clicked("1/x(")
+        self.controller.on_calculate_clicked()
+
+        self.assertEqual(self.ui.expressionInput.text(), "1 ÷ ( 4 )")
+        self.assertEqual(self.ui.resultLabel.text(), "0.25")
+
+        self.controller.on_clear_clicked()
+        self.controller.on_token_button_clicked("2")
+        self.controller.on_token_button_clicked("^")
+
+        self.assertEqual(self.ui.expressionInput.text(), "2^")
+        self.controller.on_token_button_clicked("3")
+
+        self.assertEqual(self.ui.expressionInput.text(), "2³")
+        self.controller.on_calculate_clicked()
+        self.assertEqual(self.ui.resultLabel.text(), "8")
+
+    def test_sign_toggle_negates_a_parenthesized_operand_as_a_whole(self) -> None:
+        for token in ("1", "+", "(", "2", "+", "3", ")"):
+            self.controller.on_token_button_clicked(token)
+
+        self.controller.on_toggle_sign_clicked(len(self.ui.expressionInput.text()))
+
+        self.assertEqual(
+            self.controller.parser.token_list, ["1", "+", "-", "(", "2", "+", "3", ")"]
+        )
+        self.controller.on_calculate_clicked()
+        self.assertEqual(self.ui.resultLabel.text(), "-4")
+
+    def test_sign_toggle_at_empty_expression_keeps_cursor_after_unary_minus(
+        self,
+    ) -> None:
+        self.controller.on_toggle_sign_clicked(self.ui.expressionInput.cursorPosition())
+        self.controller.on_token_button_clicked(
+            "5", self.ui.expressionInput.cursorPosition()
+        )
+        self.controller.on_token_button_clicked(
+            "x²(", self.ui.expressionInput.cursorPosition()
+        )
+        self.controller.on_calculate_clicked()
+
+        self.assertEqual(self.ui.resultLabel.text(), "25")
+        self.assertEqual(self.ui.expressionInput.text(), "( -5 )²")
+
+    def test_sign_toggle_can_remove_a_sign_from_the_current_number(self) -> None:
+        self.controller.on_toggle_sign_clicked(self.ui.expressionInput.cursorPosition())
+        self.controller.on_token_button_clicked(
+            "5", self.ui.expressionInput.cursorPosition()
+        )
+        self.controller.on_toggle_sign_clicked(self.ui.expressionInput.cursorPosition())
+
+        self.assertEqual(self.controller.parser.token_list, ["5"])
+        self.assertEqual(self.ui.expressionInput.text(), "5")
+
+    def test_invalid_expression_is_shown_in_red_result_without_replacing_input(
+        self,
+    ) -> None:
+        self.controller.on_token_button_clicked("2")
+        self.controller.on_token_button_clicked("+")
+        expression = self.ui.expressionInput.text()
+
+        self.controller.on_calculate_clicked()
+
+        self.assertEqual(self.ui.expressionInput.text(), expression)
+        self.assertEqual(self.ui.resultLabel.text(), "Invalid expression syntax.")
+        self.assertTrue(self.ui.resultLabel.property("error"))
+
+        self.controller.on_token_button_clicked("3")
+        self.assertEqual(self.ui.resultLabel.text(), "0")
+        self.assertFalse(self.ui.resultLabel.property("error"))
+
+    def test_arithmetic_error_is_shown_in_result_output(self) -> None:
+        for token in ("1", "/", "0"):
+            self.controller.on_token_button_clicked(token)
+
+        self.controller.on_calculate_clicked()
+
+        self.assertEqual(self.ui.resultLabel.text(), "Cannot divide by zero.")
+        self.assertTrue(self.ui.resultLabel.property("error"))
+
+    def test_empty_expression_shows_validation_message(self) -> None:
+        self.controller.on_calculate_clicked()
+
+        self.assertEqual(self.ui.resultLabel.text(), "Enter an expression.")
+        self.assertTrue(self.ui.resultLabel.property("error"))
+
+    def test_clear_and_delete_update_the_backend_and_display(self) -> None:
+        for token in ("1", "2", "+", "3"):
+            self.controller.on_token_button_clicked(token)
+        self.controller.on_delete_clicked()
+
+        self.assertEqual(self.ui.expressionInput.text(), "12 +")
+
+        self.controller.on_clear_clicked()
+
+        self.assertEqual(self.controller.parser.token_list, [])
+        self.assertEqual(self.ui.expressionInput.text(), "")
+        self.assertEqual(self.ui.resultLabel.text(), "0")
+
+    def test_deleting_function_name_removes_its_argument_and_closing_parenthesis(
+        self,
+    ) -> None:
+        for token in ("7", "tan(", "77", ")"):
+            self.controller.on_token_button_clicked(token)
+
+        self.controller.on_delete_clicked(cursor_position=4)
+
+        self.assertEqual(self.controller.parser.token_list, ["7"])
+        self.assertEqual(self.ui.expressionInput.text(), "7")
+
+    def test_cursor_navigation_controls_and_physical_arrow_keys(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        for token in ("1", "2", "3"):
+            window.controller.on_token_button_clicked(token)
+
+        line_edit = window.ui.expressionInput
+        line_edit.setFocus()
+        line_edit.setCursorPosition(2)
+        window.cursorLeftButton.click()
+        self.assertEqual(line_edit.cursorPosition(), 1)
+        window.cursorRightButton.click()
+        self.assertEqual(line_edit.cursorPosition(), 2)
+
+        QTest.keyClick(line_edit, Qt.Key.Key_Left)
+        self.assertEqual(line_edit.cursorPosition(), 1)
+
+    def test_enter_key_validates_and_calculates_expression(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        for token in ("2", "+", "3"):
+            window.controller.on_token_button_clicked(token)
+
+        QTest.keyClick(window.ui.expressionInput, Qt.Key.Key_Return)
+
+        self.assertEqual(window.ui.resultLabel.text(), "5")
+
+        window.controller.on_clear_clicked()
+        QTest.keyClick(window.ui.expressionInput, Qt.Key.Key_Enter)
+
+        self.assertEqual(window.ui.resultLabel.text(), "Enter an expression.")
+        self.assertTrue(window.ui.resultLabel.property("error"))
+        window.close()
+
+    def test_keyboard_input_works_when_expression_is_not_focused(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        target = window.ui.equalsButton
+        QTest.keyClick(target, Qt.Key.Key_2)
+        QTest.keyClick(target, Qt.Key.Key_8, Qt.KeyboardModifier.ShiftModifier)
+        QTest.keyClick(target, Qt.Key.Key_3)
+        QTest.keyClick(target, Qt.Key.Key_6, Qt.KeyboardModifier.ShiftModifier)
+        QTest.keyClick(target, Qt.Key.Key_2)
+
+        self.assertEqual(window.controller.parser.token_list, ["2", "*", "3", "^", "2"])
+        self.assertIs(self.app.focusWidget(), window.ui.expressionInput)
+
+        QTest.keyClick(target, Qt.Key.Key_Space)
+
+        self.assertEqual(window.ui.resultLabel.text(), "18")
+        window.close()
+
+    def test_keyboard_arrows_move_the_expression_cursor_from_other_controls(
+        self,
+    ) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        for token in ("1", "2", "3"):
+            window.controller.on_token_button_clicked(token)
+        window.ui.expressionInput.setCursorPosition(1)
+
+        QTest.keyClick(window.ui.equalsButton, Qt.Key.Key_Right)
+
+        self.assertEqual(window.ui.expressionInput.cursorPosition(), 2)
+        self.assertIs(self.app.focusWidget(), window.ui.expressionInput)
+        window.close()
+
+    def test_shifted_operator_characters_are_inserted(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        target = window.ui.equalsButton
+        QTest.keyClick(target, Qt.Key.Key_1)
+        QTest.keyClick(target, Qt.Key.Key_2)
+        for key, text in ((Qt.Key.Key_8, "*"), (Qt.Key.Key_6, "^")):
+            event = QKeyEvent(
+                QEvent.Type.KeyPress,
+                key,
+                Qt.KeyboardModifier.ShiftModifier,
+                text,
+            )
+            self.app.sendEvent(target, event)
+
+        self.assertEqual(window.controller.parser.token_list, ["12", "*", "^"])
+        window.close()
+
+    def test_backspace_and_select_all_delete_clear_the_expression(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        target = window.ui.equalsButton
+        for key in (Qt.Key.Key_1, Qt.Key.Key_2, Qt.Key.Key_3):
+            QTest.keyClick(target, key)
+        QTest.keyClick(target, Qt.Key.Key_Backspace)
+        self.assertEqual(window.controller.parser.token_list, ["12"])
+
+        QTest.keyClick(target, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+        QTest.keyClick(target, Qt.Key.Key_Delete)
+        self.assertEqual(window.controller.parser.token_list, [])
+        self.assertEqual(window.ui.expressionInput.text(), "")
+        window.close()
+
+    def test_arrow_navigation_skips_formatting_spaces(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        for token in ("1", "+", "2"):
+            window.controller.on_token_button_clicked(token)
+        line_edit = window.ui.expressionInput
+        line_edit.setCursorPosition(5)
+
+        window._move_cursor(-1)
+        self.assertEqual(line_edit.cursorPosition(), 4)
+        window._move_cursor(-1)
+        self.assertEqual(line_edit.cursorPosition(), 2)
+        window._move_cursor(1)
+        self.assertEqual(line_edit.cursorPosition(), 4)
+        window.close()
+
+    def test_custom_caret_fades_between_visible_and_dim_states(self) -> None:
+        window = CalculatorWindow()
+        window.show()
+        window.ui_refinements.show_page("calculator")
+        self.app.processEvents()
+
+        line_edit = window.ui.expressionInput
+        self.assertTrue(line_edit.hasFocus())
+        line_edit._caret_animation.setCurrentTime(
+            line_edit._caret_animation.duration() // 2
+        )
+        self.assertAlmostEqual(line_edit._caret_opacity, 0.15)
+        line_edit._caret_animation.setCurrentTime(0)
+        self.assertAlmostEqual(line_edit._caret_opacity, 1.0)
+        window.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -10,6 +10,8 @@ class MathEngine:
     and applies mathematical rules to return a final numerical answer.
     """
 
+    RESULT_EPSILON = 1e-12
+
     def __init__(self) -> None:
         self.current_result: float = 0.0
         self.angle_mode: AngleMode = AngleMode.DEGREE  # Default to degrees
@@ -131,6 +133,8 @@ class MathEngine:
 
         # Evaluate the remaining expression.
         final_result = self.apply_pemdas(tokens)
+        if abs(final_result) <= self.RESULT_EPSILON:
+            final_result = 0.0
 
         # Save the result for chained calculations.
         self.current_result = final_result

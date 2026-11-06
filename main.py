@@ -1,8 +1,24 @@
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import pyqtSlot
-from PyQt6.QtWidgets import QApplication, QMainWindow
+from PyQt6.QtCore import (
+    QEasingCurve,
+    QEvent,
+    Qt,
+    QTimer,
+    QVariantAnimation,
+    pyqtSignal,
+    pyqtSlot,
+)
+from PyQt6.QtGui import QColor, QPainter
+from PyQt6.QtWidgets import (
+    QApplication,
+    QHBoxLayout,
+    QLineEdit,
+    QMainWindow,
+    QToolButton,
+    QWidget,
+)
 
 from core import AngleMode
 from gui import (
@@ -14,15 +30,75 @@ from gui.calculator_controller import CalculatorController
 PROJECT_ROOT = Path(__file__).resolve().parent
 
 
+class VisibleCursorLineEdit(QLineEdit):
+    calculateRequested = pyqtSignal()
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.cursorPositionChanged.connect(lambda _old, _new: self.update())
+        self._caret_opacity = 1.0
+        self._caret_animation = QVariantAnimation(self)
+        self._caret_animation.setStartValue(1.0)
+        self._caret_animation.setKeyValueAt(0.5, 0.15)
+        self._caret_animation.setEndValue(1.0)
+        flash_time = QApplication.cursorFlashTime()
+        self._caret_animation.setDuration(flash_time if flash_time > 0 else 1000)
+        self._caret_animation.setLoopCount(-1)
+        self._caret_animation.setEasingCurve(QEasingCurve.Type.InOutSine)
+        self._caret_animation.valueChanged.connect(self._set_caret_opacity)
+        self._caret_animation.start()
+
+    def _set_caret_opacity(self, opacity: float) -> None:
+        self._caret_opacity = opacity
+        self.update()
+
+    def keyPressEvent(self, event) -> None:
+        if event.key() in {Qt.Key.Key_Return, Qt.Key.Key_Enter}:
+            self.calculateRequested.emit()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def focusInEvent(self, event) -> None:
+        super().focusInEvent(event)
+        self.update()
+
+    def focusOutEvent(self, event) -> None:
+        super().focusOutEvent(event)
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        if self.hasSelectedText():
+            return
+
+        cursor_rect = self.cursorRect()
+        painter = QPainter(self)
+        color = QColor("#60A5FA")
+        color.setAlphaF(self._caret_opacity)
+        painter.fillRect(
+            cursor_rect.left(),
+            cursor_rect.top() + 2,
+            1,
+            max(1, cursor_rect.height() - 4),
+            color,
+        )
+
+
 class CalculatorWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.ui = Ui_ScientificCalculatorWindow()
         self.ui.setupUi(self)
-        self.ui.expressionInput.setReadOnly(True)
+        self._install_cursor_controls()
+        QApplication.instance().installEventFilter(self)
         self.ui_refinements = install_ui_refinements(self, self.ui)
-        self.controller = CalculatorController()
+        self.controller = CalculatorController(self.ui)
+        self.controller.init_ui()
         self._connect_signals()
+        self.ui_refinements.page_stack.currentChanged.connect(
+            self._focus_expression_on_calculator_page
+        )
 
         stylesheet_path = PROJECT_ROOT / "qt_designer" / "style.qss"
         self.setStyleSheet(stylesheet_path.read_text(encoding="utf-8"))
@@ -35,7 +111,7 @@ class CalculatorWindow(QMainWindow):
             "openParenthesisButton": "(",
             "closeParenthesisButton": ")",
             "powerButton": "^",
-            "squareRootButton": "√x(",
+            "squareRootButton": "√(",
             "asinButton": "asin(",
             "acosButton": "acos(",
             "atanButton": "atan(",
@@ -65,16 +141,175 @@ class CalculatorWindow(QMainWindow):
         }
         for button_name, token in token_buttons.items():
             button = getattr(self.ui, button_name)
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             button.clicked.connect(
                 lambda _checked=False, key_token=token: self._insert_token(key_token)
             )
+
+        for button in (
+            self.ui.clearButton,
+            self.ui.backspaceButton,
+            self.ui.signButton,
+            self.ui.equalsButton,
+            self.ui.degreesButton,
+            self.ui.radiansButton,
+        ):
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
         self.ui.clearButton.clicked.connect(self._clear_expression)
         self.ui.backspaceButton.clicked.connect(self._delete_token)
         self.ui.signButton.clicked.connect(self._toggle_sign)
         self.ui.equalsButton.clicked.connect(self._calculate)
+        self.cursorLeftButton.clicked.connect(lambda: self._move_cursor(-1))
+        self.cursorRightButton.clicked.connect(lambda: self._move_cursor(1))
         self.ui.degreesButton.toggled.connect(self._select_degrees)
         self.ui.radiansButton.toggled.connect(self._select_radians)
+
+    def _install_cursor_controls(self) -> None:
+        old_expression_input = self.ui.expressionInput
+        expression_input = VisibleCursorLineEdit(self.ui.displayFrame)
+        expression_input.setObjectName(old_expression_input.objectName())
+        expression_input.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        expression_input.setPlaceholderText(old_expression_input.placeholderText())
+        expression_input.setClearButtonEnabled(False)
+        expression_input.setReadOnly(old_expression_input.isReadOnly())
+        expression_input.calculateRequested.connect(self._calculate)
+        self.ui.expressionInput = expression_input
+
+        self.cursorLeftButton = QToolButton(self.ui.displayFrame)
+        self.cursorLeftButton.setObjectName("cursorLeftButton")
+        self.cursorLeftButton.setText("←")
+        self.cursorLeftButton.setToolTip("Move cursor left")
+        self.cursorLeftButton.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
+        self.cursorRightButton = QToolButton(self.ui.displayFrame)
+        self.cursorRightButton.setObjectName("cursorRightButton")
+        self.cursorRightButton.setText("→")
+        self.cursorRightButton.setToolTip("Move cursor right")
+        self.cursorRightButton.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
+        expression_layout = QHBoxLayout()
+        expression_layout.setContentsMargins(0, 0, 0, 0)
+        expression_layout.setSpacing(8)
+        expression_layout.addWidget(self.cursorLeftButton)
+        expression_layout.addWidget(expression_input, 1)
+        expression_layout.addWidget(self.cursorRightButton)
+
+        self.ui.displayVerticalLayout.removeWidget(old_expression_input)
+        self.ui.displayVerticalLayout.insertLayout(1, expression_layout)
+        old_expression_input.deleteLater()
+
+    @pyqtSlot()
+    def _move_cursor(self, offset: int) -> None:
+        expression_input = self.ui.expressionInput
+        text = expression_input.text()
+        position = expression_input.cursorPosition() + offset
+        while 0 < position < len(text) and text[position] == " ":
+            position += offset
+        expression_input.setCursorPosition(
+            max(0, min(position, len(expression_input.text())))
+        )
+        expression_input.setFocus()
+
+    def eventFilter(self, watched, event) -> bool:
+        if (
+            event.type() != QEvent.Type.KeyPress
+            or not self.isActiveWindow()
+            or self.ui_refinements.page_stack.currentWidget().objectName()
+            != "calculatorPage"
+            or not (
+                watched is self
+                or (isinstance(watched, QWidget) and self.isAncestorOf(watched))
+            )
+        ):
+            return super().eventFilter(watched, event)
+
+        modifiers = event.modifiers()
+        if modifiers & Qt.KeyboardModifier.AltModifier:
+            return super().eventFilter(watched, event)
+
+        key = event.key()
+        expression_input = self.ui.expressionInput
+        if (
+            modifiers
+            & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.MetaModifier)
+            and key == Qt.Key.Key_A
+        ):
+            expression_input.setFocus()
+            expression_input.selectAll()
+        elif key in {Qt.Key.Key_Backspace, Qt.Key.Key_Delete}:
+            selection_start = expression_input.selectionStart()
+            selected_text = expression_input.selectedText()
+            if (
+                selected_text
+                and selection_start == 0
+                and len(selected_text) == len(expression_input.text())
+            ):
+                self._clear_expression()
+            elif key == Qt.Key.Key_Backspace:
+                self._delete_token()
+            else:
+                self._delete_forward()
+        elif key in {Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space}:
+            self._calculate()
+        elif key == Qt.Key.Key_Left:
+            self._move_cursor(-1)
+        elif key == Qt.Key.Key_Right:
+            self._move_cursor(1)
+        else:
+            token = self._keyboard_token(event)
+            if token is None:
+                return super().eventFilter(watched, event)
+            self._insert_token(token)
+
+        self.ui.expressionInput.setFocus()
+        event.accept()
+        return True
+
+    @staticmethod
+    def _keyboard_token(event) -> str | None:
+        key = event.key()
+        modifiers = event.modifiers()
+        if event.text() in {"*", "^"}:
+            return event.text()
+        if modifiers & Qt.KeyboardModifier.ShiftModifier:
+            if key == Qt.Key.Key_8:
+                return "*"
+            if key == Qt.Key.Key_6:
+                return "^"
+            if event.text() == "+":
+                return "+"
+            return None
+
+        digit_keys = {
+            Qt.Key.Key_0: "0",
+            Qt.Key.Key_1: "1",
+            Qt.Key.Key_2: "2",
+            Qt.Key.Key_3: "3",
+            Qt.Key.Key_4: "4",
+            Qt.Key.Key_5: "5",
+            Qt.Key.Key_6: "6",
+            Qt.Key.Key_7: "7",
+            Qt.Key.Key_8: "8",
+            Qt.Key.Key_9: "9",
+        }
+        if key in digit_keys:
+            return digit_keys[key]
+        if key == Qt.Key.Key_Minus or event.text() == "-":
+            return "-"
+        if key == Qt.Key.Key_Slash or event.text() == "/":
+            return "/"
+        if key == Qt.Key.Key_Plus or event.text() == "+":
+            return "+"
+        return None
+
+    @pyqtSlot(int)
+    def _focus_expression_on_calculator_page(self, _page_index: int) -> None:
+        if (
+            self.ui_refinements.page_stack.currentWidget().objectName()
+            == "calculatorPage"
+        ):
+            QTimer.singleShot(0, self.ui.expressionInput.setFocus)
 
     @pyqtSlot(str)
     def _insert_token(self, token: str) -> None:
@@ -89,6 +324,14 @@ class CalculatorWindow(QMainWindow):
     @pyqtSlot()
     def _delete_token(self) -> None:
         self.controller.on_delete_clicked(self.ui.expressionInput.cursorPosition())
+
+    @pyqtSlot()
+    def _delete_forward(self) -> None:
+        expression_input = self.ui.expressionInput
+        position = expression_input.cursorPosition()
+        self.controller.on_delete_clicked(
+            min(position + 1, len(expression_input.text()))
+        )
 
     @pyqtSlot()
     def _toggle_sign(self) -> None:

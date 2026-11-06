@@ -244,6 +244,10 @@ QPushButton:pressed {
     padding: 2px;
 }
 
+#resultLabel[error="true"] {
+    color: #FF6B6B;
+}
+
 
 /* =========================================================
    CALCULATOR KEYPAD

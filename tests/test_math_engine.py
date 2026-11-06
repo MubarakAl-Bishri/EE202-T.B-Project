@@ -22,6 +22,9 @@ class TestMathEngine(unittest.TestCase):
     def test_evaluate_exponentiation_is_right_associative(self) -> None:
         self.assertEqual(self.engine.evaluate(["2", "^", "3", "^", "2"]), 512.0)
 
+    def test_evaluate_squared_negative_operand(self) -> None:
+        self.assertEqual(self.engine.evaluate(["(", "-5", ")", "^", "2"]), 25.0)
+
     def test_evaluate_handles_unary_signs(self) -> None:
         self.assertEqual(self.engine.evaluate(["-", "5", "+", "3"]), -2.0)
 
@@ -53,6 +56,12 @@ class TestMathEngine(unittest.TestCase):
         self.assertAlmostEqual(
             self.engine.execute_trig(MathFunction.TAN, math.pi / 4), 1.0, places=12
         )
+
+    def test_evaluate_normalizes_near_zero_results(self) -> None:
+        self.engine.set_angle_mode(AngleMode.RADIAN)
+
+        self.assertEqual(self.engine.evaluate(["sin(", "π", ")"]), 0.0)
+        self.assertEqual(self.engine.current_result, 0.0)
 
     def test_execute_inverse_trig_respects_angle_mode(self) -> None:
         self.assertAlmostEqual(self.engine.execute_trig(MathFunction.ASIN, 0.5), 30)

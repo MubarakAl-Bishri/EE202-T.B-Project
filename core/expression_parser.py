@@ -1,6 +1,9 @@
+import re
 from collections.abc import Callable
 
 import sympy
+
+from core.enums import MathFunction
 
 
 class ExpressionParser:
@@ -152,6 +155,13 @@ class ExpressionParser:
                     else (target_char_idx - token_start)
                 )
 
+                if self._is_function_token(token):
+                    close_index = self._matching_close(i)
+                    del self.tokens[
+                        i : close_index + 1 if close_index is not None else i + 1
+                    ]
+                    return
+
                 # Check if token is a numeric literal (multi-character or decimal number)
                 if self._is_number(token) and len(token) > 1:
                     new_token = token[:rel_idx] + token[rel_idx + 1 :]
@@ -204,56 +214,289 @@ class ExpressionParser:
         """
         return self.tokens
 
-    def toggle_sign(self, cursor_position: int | None = None) -> None:
+    @staticmethod
+    def _is_function_token(token: str) -> bool:
+        return token in {f"{function.value}(" for function in MathFunction}
+
+    @staticmethod
+    def _is_opening_token(token: str) -> bool:
+        return token == "(" or ExpressionParser._is_function_token(token)
+
+    @staticmethod
+    def _is_operand_token(token: str) -> bool:
+        if token in {"π", "e", "-π", "-e", "+π", "+e"}:
+            return True
+        try:
+            float(token)
+        except ValueError:
+            return bool(re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+|[πe])+", token))
+        return True
+
+    def _matching_close(self, start: int) -> int | None:
+        depth = 0
+        for index in range(start, len(self.tokens)):
+            if self._is_opening_token(self.tokens[index]):
+                depth += 1
+            elif self.tokens[index] == ")":
+                depth -= 1
+                if depth == 0:
+                    return index
+        return None
+
+    def _operand_spans(self) -> list[tuple[int, int, int, int, bool]]:
+        offsets: list[tuple[int, int]] = []
+        position = 0
+        for token in self.tokens:
+            offsets.append((position, position + len(token)))
+            position += len(token) + 1
+
+        spans = []
+        for index, token in enumerate(self.tokens):
+            if self._is_opening_token(token):
+                close_index = self._matching_close(index)
+                if close_index is not None:
+                    spans.append(
+                        (
+                            index,
+                            close_index + 1,
+                            offsets[index][0],
+                            offsets[close_index][1],
+                            True,
+                        )
+                    )
+            elif self._is_operand_token(token):
+                spans.append(
+                    (index, index + 1, offsets[index][0], offsets[index][1], False)
+                )
+
+        known_spans = set(spans)
+        changed = True
+        while changed:
+            changed = False
+            for base_span in tuple(spans):
+                base_start, base_end = base_span[:2]
+                if base_end >= len(self.tokens) or self.tokens[base_end] != "^":
+                    continue
+
+                exponent_start = base_end + 1
+                if exponent_start < len(self.tokens) and self.tokens[
+                    exponent_start
+                ] in {"+", "-"}:
+                    exponent_start += 1
+
+                for exponent_span in tuple(spans):
+                    if exponent_span[0] != exponent_start:
+                        continue
+                    combined = (
+                        base_start,
+                        exponent_span[1],
+                        offsets[base_start][0],
+                        offsets[exponent_span[1] - 1][1],
+                        True,
+                    )
+                    if combined not in known_spans:
+                        spans.append(combined)
+                        known_spans.add(combined)
+                        changed = True
+        return spans
+
+    def _find_operand_span(
+        self, cursor_position: int | None
+    ) -> tuple[int, int, int, int, bool] | None:
+        if not self.tokens:
+            return None
+        if cursor_position is None:
+            cursor_position = len(self.display_string)
+        cursor_position = max(0, min(cursor_position, len(self.display_string)))
+
+        spans = self._operand_spans()
+        containing_groups = [
+            span for span in spans if span[4] and span[2] <= cursor_position <= span[3]
+        ]
+        if containing_groups:
+            return max(containing_groups, key=lambda span: span[3] - span[2])
+
+        containing_operands = [
+            span for span in spans if span[2] <= cursor_position <= span[3]
+        ]
+        if containing_operands:
+            return min(containing_operands, key=lambda span: span[3] - span[2])
+
+        if cursor_position == len(self.display_string) and self.tokens[-1] in {
+            "+",
+            "-",
+            "*",
+            "/",
+            "^",
+        }:
+            return None
+
+        return min(
+            spans,
+            key=lambda span: min(
+                abs(cursor_position - span[2]), abs(cursor_position - span[3])
+            ),
+            default=None,
+        )
+
+    def toggle_sign(self, cursor_position: int | None = None) -> int | None:
         """
-        Purpose: Toggles the active number token between positive and negative.
-        Inputs: cursor_position (int, optional) - The target index in the expression.
-        Outputs: None
-        Side Effects: Modifies a specific token inside the internal buffer.
-        How to Handle: Locate the number token at the cursor position. If it starts
-        with '-', remove the negative sign; otherwise, prepend '-'.
-        Edge/Base Cases:
-        - Triggering on an empty expression inserts a minus sign for the next number.
-        - Triggering on an operator or outside the expression does nothing.
+        Toggle the sign of the complete operand under or immediately before the cursor.
         """
         if not self.tokens:
             self.tokens = ["-"]
-            return
+            return 1
+        if self.tokens == ["-"]:
+            self.tokens.clear()
+            return 0
 
-        token_index = None
-        if cursor_position is None:
-            token_index = len(self.tokens) - 1
-        elif cursor_position >= 0:
-            position = 0
-            for index, token in enumerate(self.tokens):
-                token_end = position + len(token)
-                if position <= cursor_position <= token_end:
-                    token_index = index
-                    break
-                position = token_end + 1
+        span = self._find_operand_span(cursor_position)
+        if span is None:
+            return None
 
-        if token_index is None:
-            return
+        start, end, _, _, is_group = span
+        if not is_group and end == start + 1:
+            sign_index = start - 1
+            sign_is_unary = sign_index == 0 or (
+                sign_index > 0
+                and (
+                    self.tokens[sign_index - 1] in {"+", "-", "*", "/", "^", "("}
+                    or self._is_opening_token(self.tokens[sign_index - 1])
+                )
+            )
+            if sign_index >= 0 and self.tokens[sign_index] == "-" and sign_is_unary:
+                self.tokens.pop(sign_index)
+                end -= 1
+                return len(" ".join(self.tokens[:end]))
 
-        token = self.tokens[token_index]
-        if token not in {"π", "e", "-π", "-e", "+π", "+e", "-"}:
-            try:
-                float(token)
-            except ValueError:
+            token = self.tokens[start]
+            if token.startswith("-"):
+                self.tokens[start] = token[1:]
+            elif token.startswith("+"):
+                self.tokens[start] = f"-{token[1:]}"
+            else:
+                self.tokens[start] = f"-{token}"
+            return len(" ".join(self.tokens[: start + 1]))
+
+        sign_index = start - 1
+        sign_is_unary = sign_index == 0 or (
+            sign_index > 0
+            and (
+                self.tokens[sign_index - 1] in {"+", "-", "*", "/", "^", "("}
+                or self._is_opening_token(self.tokens[sign_index - 1])
+            )
+        )
+        if sign_index >= 0 and self.tokens[sign_index] == "-" and sign_is_unary:
+            self.tokens.pop(sign_index)
+            end -= 1
+        else:
+            self.tokens.insert(start, "-")
+            end += 1
+        return len(" ".join(self.tokens[:end]))
+
+    def apply_power(self, exponent: int, cursor_position: int | None = None) -> bool:
+        """Apply a square/cube shortcut to the complete operand at the cursor."""
+        span = self._find_operand_span(cursor_position)
+        if span is None:
+            return False
+
+        start, end, _, _, _ = span
+        needs_grouping = "^" in self.tokens[start:end]
+        if (
+            end == start + 1
+            and self.tokens[start].startswith("-")
+            and self._is_operand_token(self.tokens[start])
+        ):
+            needs_grouping = True
+
+        sign_index = start - 1
+        sign_is_unary = sign_index == 0 or (
+            sign_index > 0
+            and (
+                self.tokens[sign_index - 1] in {"+", "-", "*", "/", "^", "("}
+                or self._is_opening_token(self.tokens[sign_index - 1])
+            )
+        )
+        if sign_index >= 0 and self.tokens[sign_index] == "-" and sign_is_unary:
+            start = sign_index
+            needs_grouping = True
+
+        if needs_grouping:
+            self.tokens[start:end] = [
+                "(",
+                *self.tokens[start:end],
+                ")",
+                "^",
+                str(exponent),
+            ]
+            return True
+
+        self.tokens[end:end] = ["^", str(exponent)]
+        return True
+
+    def apply_reciprocal(self, cursor_position: int | None = None) -> None:
+        """Insert a ratio or replace the current operand with its reciprocal."""
+        span = self._find_operand_span(cursor_position)
+        if span is None:
+            if not self.tokens:
+                self.tokens.extend(["1", "/", "("])
                 return
 
-        if token == "-":
-            token = ""
-        elif token.startswith("-"):
-            token = token[1:]
-        elif token.startswith("+"):
-            token = f"-{token[1:]}"
-        else:
-            token = f"-{token}"
-        if token:
-            self.tokens[token_index] = token
-        else:
-            self.tokens.pop(token_index)
+            insertion_index = len(self.tokens)
+            if self.tokens[-1] in {"+", "-", "*", "/", "^"}:
+                self.tokens[insertion_index:insertion_index] = ["1", "/", "("]
+            else:
+                self.tokens.extend(["*", "1", "/", "("])
+            return
+
+        start, end, _, _, _ = span
+        sign_index = start - 1
+        if sign_index >= 0 and self.tokens[sign_index] == "-":
+            sign_is_unary = sign_index == 0 or self.tokens[sign_index - 1] in {
+                "+",
+                "-",
+                "*",
+                "/",
+                "^",
+                "(",
+            }
+            if sign_is_unary:
+                start = sign_index
+
+        self.tokens[start:end] = ["1", "/", "(", *self.tokens[start:end], ")"]
+
+    def insert_exponential(self, cursor_position: int | None = None) -> int:
+        """Insert an e base and exponent operator, returning the exponent caret."""
+        cursor_position = (
+            len(self.display_string)
+            if cursor_position is None
+            else max(0, min(cursor_position, len(self.display_string)))
+        )
+
+        token_start = 0
+        insertion_index = len(self.tokens)
+        for index, token in enumerate(self.tokens):
+            token_end = token_start + len(token)
+            if token_start <= cursor_position <= token_end:
+                offset = cursor_position - token_start
+                if 0 < offset < len(token) and self._is_operand_token(token):
+                    left, right = token[:offset], token[offset:]
+                    replacement = [left, "e", "^"]
+                    if right:
+                        replacement.append(right)
+                    self.tokens[index : index + 1] = replacement
+                    caret_index = index + 2
+                    return len(" ".join(self.tokens[: caret_index + 1]))
+                insertion_index = index if offset == 0 else index + 1
+                break
+
+            if cursor_position <= token_end + 1:
+                insertion_index = index + 1
+                break
+            token_start = token_end + 1
+
+        self.tokens[insertion_index:insertion_index] = ["e", "^"]
+        return len(" ".join(self.tokens[: insertion_index + 2]))
 
     def set_tokens_from_result(self, result: float) -> None:
         """

@@ -144,6 +144,13 @@ class TestExpressionParser(unittest.TestCase):
         self.parser.delete_token(cursor_position=5)
         self.assertEqual(self.parser.token_list, ["12", "34"])
 
+    def test_deleting_any_function_name_character_removes_its_call(self):
+        for cursor_position in (3, 4, 5):
+            with self.subTest(cursor_position=cursor_position):
+                self.parser.tokens = ["7", "tan(", "77", ")"]
+                self.parser.delete_token(cursor_position=cursor_position)
+                self.assertEqual(self.parser.token_list, ["7"])
+
     def test_delete_token_cursor_zero(self):
         self.parser.tokens = ["123"]
         self.parser.delete_token(cursor_position=0)
@@ -184,6 +191,40 @@ class TestExpressionParser(unittest.TestCase):
         # Cursor at 2 targets the first token "12"
         self.parser.toggle_sign(cursor_position=2)
         self.assertEqual(self.parser.token_list, ["-12", "+", "34"])
+
+    def test_toggle_sign_changes_a_parenthesized_operand_as_a_whole(self):
+        self.parser.tokens = ["1", "+", "(", "2", "+", "3", ")"]
+        self.parser.toggle_sign()
+        self.assertEqual(
+            self.parser.token_list, ["1", "+", "-", "(", "2", "+", "3", ")"]
+        )
+        self.parser.toggle_sign()
+        self.assertEqual(self.parser.token_list, ["1", "+", "(", "2", "+", "3", ")"])
+
+    def test_toggle_sign_changes_a_powered_operand_as_a_whole(self):
+        self.parser.tokens = ["5", "^", "2"]
+        self.parser.toggle_sign()
+        self.assertEqual(self.parser.token_list, ["-", "5", "^", "2"])
+
+    def test_toggle_sign_removes_a_separate_unary_minus(self):
+        self.parser.tokens = ["-", "5"]
+        self.parser.toggle_sign()
+        self.assertEqual(self.parser.token_list, ["5"])
+
+    def test_apply_power_uses_the_previous_complete_operand(self):
+        self.parser.tokens = ["(", "2", "+", "3", ")"]
+        self.assertTrue(self.parser.apply_power(2))
+        self.assertEqual(self.parser.token_list, ["(", "2", "+", "3", ")", "^", "2"])
+
+    def test_apply_power_groups_an_existing_power_before_extending_it(self):
+        self.parser.tokens = ["2", "^", "3"]
+        self.assertTrue(self.parser.apply_power(2))
+        self.assertEqual(self.parser.token_list, ["(", "2", "^", "3", ")", "^", "2"])
+
+    def test_apply_power_preserves_a_negative_base(self):
+        self.parser.tokens = ["-5"]
+        self.assertTrue(self.parser.apply_power(2))
+        self.assertEqual(self.parser.token_list, ["(", "-5", ")", "^", "2"])
 
     # --- set_tokens_from_result ---
     def test_set_tokens_from_result_integer(self):
