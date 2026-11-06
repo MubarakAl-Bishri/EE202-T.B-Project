@@ -1,3 +1,5 @@
+"""Public exports for calculator parsing, evaluation, and error handling."""
+
 from .enums import AngleMode, CalculusOperation, ErrorType, MathFunction
 from .error_handler import ErrorHandler
 from .expression_parser import ExpressionParser
