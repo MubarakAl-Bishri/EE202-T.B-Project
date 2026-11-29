@@ -1,17 +1,19 @@
-# Calculator Architecture
+# Scientific Calculator Architecture
 
-The application separates the PyQt6 interface from expression parsing,
-calculation, and error handling.
+The application separates the PyQt6 workspaces from the calculation, solver,
+and plotting services.
 
 ## Application and interface
 
 - `main.py` is the entry point; it starts `CalculatorController`.
-- `qt_designer/ui.ui` defines the calculator-only interface.
+- `qt_designer/ui.ui` defines the scientific-calculator keypad.
 - `gui/ui.py` is generated from the Designer form.
-- `qt_designer/style.qss` contains the calculator's visual styling.
+- `gui/workspaces.py` builds the home, linear-system solver, and function
+  plotter pages.
+- `qt_designer/style.qss` contains the shared dark workspace styling.
 - `gui/calculator_controller.py` creates the application and window, wires the
-  on-screen keypad to the parser, selects angle mode, validates calculations,
-  and displays results or errors.
+  navigation and calculator keypad, coordinates the solver and plotter, and
+  displays results or validation errors.
 
 ## Calculation core
 
@@ -24,14 +26,24 @@ calculation, and error handling.
   calculation exceptions into user-facing messages.
 - `core/enums.py` defines angle modes, supported math functions, and error
   categories.
+- `core/solver.py` defines `LinearEquation` and solves two equations in two
+  unknowns with Cramer's rule.
+- `core/predefined_function.py` defines the seven functions available to the
+  plotter and enforces their domain limits.
+- `core/plot.py` samples a selected function over a finite user interval and
+  renders it on a Matplotlib `Figure`.
 
-The controller displays validation and calculation errors in the result area.
-The expression remains visible after a calculation. Input is keypad-only; the
-expression field is read-only.
+The solver page validates all six coefficient fields before constructing two
+`LinearEquation` objects. `SystemSolver` returns a unique `(x, y)` result or
+raises a visible validation error for a singular system. The plotter page
+passes the selected function and interval to `GraphPlotter`; its figure is
+embedded in the PyQt window with Matplotlib's Qt canvas.
 
-## UML scope
+The calculator expression remains visible after a calculation. Input is
+keypad-only; the expression field is read-only.
 
-The UML includes proposed solver, plotting, and calculus classes as well as the
-calculator classes. This application implements the calculator functionality
-required for this project; those additional workspaces and symbolic helpers are
-not part of the current application.
+## UML
+
+[`uml/checkpoint3.puml`](uml/checkpoint3.puml) shows the implemented checkpoint
+three classes and their relationships. The broader [`uml/classes.drawio`](uml/classes.drawio)
+diagram retains the team's overall design.

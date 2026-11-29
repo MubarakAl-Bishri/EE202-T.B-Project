@@ -1,0 +1,84 @@
+@startuml
+title Checkpoint 3 - Solver and Function Plotter
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam class {
+    BackgroundColor #101e31
+    BorderColor #398de9
+    FontColor #e6edf7
+}
+
+class CalculatorController {
+    - _parser: ExpressionParser
+    - _calc_engine: MathEngine
+    - _solver: SystemSolver
+    - _plotter: GraphPlotter
+    - _home_page: HomePage
+    - _solver_page: SystemSolverPage
+    - _plotter_page: FunctionPlotterPage
+    + on_solve_clicked(): void
+    + on_plot_clicked(): void
+}
+
+class LinearEquation {
+    + a: float
+    + b: float
+    + c: float
+}
+
+class SystemSolver {
+    - eq1: LinearEquation
+    - eq2: LinearEquation
+    - tolerance: float
+    + solve(): tuple[float, float]
+}
+
+class PredefinedFunction {
+    + name: str
+    + equation: str
+    + evaluate(x_values): ndarray
+    + check_domain(start: float, end: float): void
+    + available_functions(): list[str]
+}
+
+class GraphPlotter {
+    + NUM_POINTS: int
+    + figure: Figure
+    + axes: Axes
+    + validate_interval(start, end): tuple[float, float]
+    + plot(function_name, start, end): Figure
+}
+
+class SystemSolverPage {
+    + read_equations(): tuple[LinearEquation, LinearEquation]
+    + show_result(x: float, y: float): void
+    + show_error(message: str): void
+}
+
+class HomePage {
+    + calculator_button: QPushButton
+    + solver_button: QPushButton
+    + plotter_button: QPushButton
+}
+
+class FunctionPlotterPage {
+    + plot_requested: Signal
+    + canvas: FigureCanvasQTAgg
+    + show_error(message: str): void
+}
+
+class ExpressionParser
+class MathEngine
+
+CalculatorController --> ExpressionParser
+CalculatorController --> MathEngine
+CalculatorController --> SystemSolver
+CalculatorController --> GraphPlotter
+CalculatorController --> HomePage
+CalculatorController --> SystemSolverPage
+CalculatorController --> FunctionPlotterPage
+SystemSolver "1" --> "2" LinearEquation : solves
+GraphPlotter ..> PredefinedFunction : samples
+FunctionPlotterPage *-- FigureCanvasQTAgg : embeds
+@enduml

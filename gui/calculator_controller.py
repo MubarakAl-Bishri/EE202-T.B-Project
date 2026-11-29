@@ -5,10 +5,24 @@ import sys
 from pathlib import Path
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QApplication, QButtonGroup, QMainWindow
+from PyQt6.QtWidgets import (
+    QApplication,
+    QButtonGroup,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from core import AngleMode, ErrorHandler, ExpressionParser, MathEngine
+from core.plot import GraphPlotter
+from core.solver import SystemSolver
 from gui.ui import Ui_ScientificCalculatorWindow
+from gui.workspaces import FunctionPlotterPage, HomePage, SystemSolverPage
 
 _DISPLAY_OPERATORS = {
     "*": "\N{MULTIPLICATION SIGN}",
@@ -27,22 +41,29 @@ class CalculatorController:
         self._application.setApplicationName("Scientific Calculator")
 
         self._window = QMainWindow()
+        self._window.resize(1180, 850)
+        self._window.setMinimumSize(1080, 720)
         self._ui = Ui_ScientificCalculatorWindow()
         self._ui.setupUi(self._window)
         self._parser = ExpressionParser()
         self._calc_engine = MathEngine()
         self._error_handler = ErrorHandler()
+        self._plotter = GraphPlotter()
+        self._solver: SystemSolver | None = None
         self._angle_group = QButtonGroup(self._window)
         self._angle_group.setExclusive(True)
         self._angle_group.addButton(self._ui.degreesButton)
         self._angle_group.addButton(self._ui.radiansButton)
 
+        self._build_workspace_shell()
         self.init_ui()
         self._connect_signals()
         stylesheet_path = (
             Path(__file__).resolve().parents[1] / "qt_designer" / "style.qss"
         )
         self._window.setStyleSheet(stylesheet_path.read_text(encoding="utf-8"))
+        self._plotter.plot("Sine", -10, 10)
+        self._plotter_page.canvas.draw()
 
     def run(self) -> int:
         """Show the calculator and start the Qt event loop."""
@@ -124,6 +145,117 @@ class CalculatorController:
         self._ui.radiansButton.toggled.connect(
             lambda checked: checked and self.on_angle_mode_toggled(AngleMode.RADIAN)
         )
+        self._solver_page.solve_requested.connect(self.on_solve_clicked)
+        self._plotter_page.plot_requested.connect(self.on_plot_clicked)
+        self._home_page.calculator_button.clicked.connect(
+            lambda: self._show_workspace("Calculator")
+        )
+        self._home_page.solver_button.clicked.connect(
+            lambda: self._show_workspace("System Solver")
+        )
+        self._home_page.plotter_button.clicked.connect(
+            lambda: self._show_workspace("Function Plotter")
+        )
+
+    def _build_workspace_shell(self) -> None:
+        """Place the existing calculator and new workspaces in shared navigation."""
+        calculator_page = self._window.takeCentralWidget()
+        if calculator_page is None:
+            raise RuntimeError(
+                "The calculator interface did not create a central page."
+            )
+        self._calculator_page = calculator_page
+        self._home_page = HomePage()
+        self._solver_page = SystemSolverPage()
+        self._plotter_page = FunctionPlotterPage(self._plotter.figure)
+
+        pages = {
+            "Home": self._home_page,
+            "Calculator": self._calculator_page,
+            "System Solver": self._solver_page,
+            "Function Plotter": self._plotter_page,
+        }
+
+        root = QWidget()
+        root.setObjectName("appRoot")
+        root_layout = QHBoxLayout(root)
+        root_layout.setContentsMargins(0, 0, 0, 0)
+        root_layout.setSpacing(0)
+
+        sidebar = QFrame()
+        sidebar.setObjectName("sidebarPanel")
+        sidebar.setFixedWidth(220)
+        sidebar_layout = QVBoxLayout(sidebar)
+        sidebar_layout.setContentsMargins(18, 22, 18, 18)
+        sidebar_layout.setSpacing(10)
+
+        brand = QLabel("Scientific\nCalculator")
+        brand.setObjectName("appBrand")
+        sidebar_layout.addWidget(brand)
+        section_label = QLabel("WORKSPACE")
+        section_label.setObjectName("sidebarSectionLabel")
+        sidebar_layout.addWidget(section_label)
+
+        self._navigation_group = QButtonGroup(sidebar)
+        self._navigation_group.setExclusive(True)
+        self._navigation_buttons: dict[str, QPushButton] = {}
+        self._workspace_pages = pages
+        self._workspace_stack = QStackedWidget()
+
+        for name, page in pages.items():
+            button = QPushButton(name)
+            button.setProperty("navButton", True)
+            button.setCheckable(True)
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            self._navigation_group.addButton(button)
+            self._navigation_buttons[name] = button
+            button.clicked.connect(
+                lambda _checked=False, target=name: self._show_workspace(target)
+            )
+            sidebar_layout.addWidget(button)
+            self._workspace_stack.addWidget(page)
+
+        sidebar_layout.addStretch(1)
+        footer = QLabel("EE202 • OOP Project\nPyQt Desktop Interface")
+        footer.setObjectName("sidebarFooter")
+        sidebar_layout.addWidget(footer)
+
+        root_layout.addWidget(sidebar)
+        root_layout.addWidget(self._workspace_stack, 1)
+        self._window.setCentralWidget(root)
+        self._show_workspace("Calculator")
+
+    def _show_workspace(self, name: str) -> None:
+        """Switch pages and keep the active navigation item in sync."""
+        self._workspace_stack.setCurrentWidget(self._workspace_pages[name])
+        self._navigation_buttons[name].setChecked(True)
+
+    def on_solve_clicked(self) -> None:
+        """Read two equations, solve them, and display the result or error."""
+        try:
+            eq1, eq2 = self._solver_page.read_equations()
+            self._solver = SystemSolver(eq1, eq2)
+            x, y = self._solver.solve()
+        except ValueError as error:
+            self._solver_page.show_error(str(error))
+            return
+
+        self._solver_page.show_result(x, y)
+
+    def on_plot_clicked(self) -> None:
+        """Plot the selected predefined function over the entered interval."""
+        try:
+            self._plotter.plot(
+                self._plotter_page.function_combo.currentText(),
+                self._plotter_page.start_edit.text(),
+                self._plotter_page.end_edit.text(),
+            )
+        except ValueError as error:
+            self._plotter_page.show_error(str(error))
+            return
+
+        self._plotter_page.error_label.clear()
+        self._plotter_page.canvas.draw()
 
     def on_token_button_clicked(self, token: str) -> None:
         """Append keypad input or apply a scientific-operation shortcut."""

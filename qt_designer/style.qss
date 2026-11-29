@@ -6,6 +6,65 @@ QWidget#centralWidget {
     font-size: 15px;
 }
 
+#appRoot {
+    background-color: #080f1c;
+}
+
+#sidebarPanel {
+    background-color: #0d1929;
+    border-right: 1px solid #263a54;
+}
+
+#appBrand {
+    color: #f1f5f9;
+    font-size: 18px;
+    font-weight: bold;
+    padding: 4px 2px 22px;
+}
+
+#sidebarSectionLabel,
+#sectionLabel {
+    color: #94a7c3;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+#sidebarSectionLabel {
+    padding: 4px 4px;
+}
+
+#sidebarFooter {
+    color: #8ea0ba;
+    border-top: 1px solid #263a54;
+    padding-top: 12px;
+    font-size: 12px;
+}
+
+QPushButton[navButton="true"] {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: #bac8dc;
+    padding: 11px 12px;
+    text-align: left;
+}
+
+QPushButton[navButton="true"]:hover {
+    background-color: #172b45;
+    border-color: #294766;
+}
+
+QPushButton[navButton="true"]:checked {
+    background-color: #173c70;
+    border-left: 3px solid #3b82f6;
+    color: #ffffff;
+    font-weight: bold;
+}
+
+#workspacePage {
+    background-color: #080f1c;
+}
+
 #pageTitleLabel {
     color: #f1f5f9;
     font-size: 30px;
@@ -103,4 +162,106 @@ QPushButton#equalsButton {
 
 QPushButton#equalsButton:hover {
     background-color: #2878f0;
+}
+
+#workspaceTitle {
+    color: #f1f5f9;
+    font-size: 28px;
+    font-weight: bold;
+}
+
+#workspaceSubtitle {
+    color: #9aacc5;
+    font-size: 14px;
+}
+
+#workspaceCard {
+    background-color: #101e31;
+    border: 1px solid #263a54;
+    border-radius: 12px;
+}
+
+#sectionTitle {
+    color: #e6edf7;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+#fieldLabel {
+    color: #c1cde0;
+    font-weight: bold;
+}
+
+QLineEdit#workspaceInput,
+QComboBox#workspaceInput {
+    background-color: #172b45;
+    border: 1px solid #294766;
+    border-radius: 8px;
+    color: #e6edf7;
+    min-height: 34px;
+    padding: 4px 10px;
+}
+
+QComboBox#workspaceInput::drop-down {
+    border: none;
+    width: 26px;
+}
+
+QComboBox#workspaceInput QAbstractItemView {
+    background-color: #172b45;
+    color: #e6edf7;
+    selection-background-color: #2676d2;
+}
+
+QLineEdit#workspaceInput:focus,
+QComboBox#workspaceInput:focus {
+    border-color: #398de9;
+}
+
+QPushButton#primaryButton {
+    background-color: #1763d9;
+    border: none;
+    color: #ffffff;
+    font-weight: bold;
+    min-height: 38px;
+    padding: 7px 18px;
+}
+
+QPushButton#primaryButton:hover {
+    background-color: #2878f0;
+}
+
+#workspaceResult {
+    color: #e6edf7;
+    font-size: 22px;
+    font-weight: bold;
+    padding-top: 8px;
+}
+
+#workspaceError {
+    color: #ff8585;
+    font-size: 13px;
+}
+
+#statusBadge {
+    background-color: #20344b;
+    border-radius: 12px;
+    color: #a9bad0;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 5px 12px;
+}
+
+#statusBadge[state="success"] {
+    background-color: #123d36;
+    color: #61d6b3;
+}
+
+#statusBadge[state="error"] {
+    background-color: #4a252b;
+    color: #ff8585;
+}
+
+#plotCanvas {
+    background-color: #080e19;
 }
