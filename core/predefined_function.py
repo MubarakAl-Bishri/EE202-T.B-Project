@@ -34,10 +34,10 @@ class PredefinedFunction:
 
     def check_domain(self, start: float, end: float) -> None:
         """Raise ``ValueError`` if the interval is outside the function domain."""
-        if self.name == "Natural logarithm" and start <= 0:
+        if self.name == "Natural logarithm" and end <= 0:
             raise ValueError(
                 "ln(x) is only defined for x > 0. "
-                "Please choose a start value greater than 0."
+                "Choose an interval that includes positive x values."
             )
 
         if self.name == "Exponential" and end > self.EXP_MAX_X:

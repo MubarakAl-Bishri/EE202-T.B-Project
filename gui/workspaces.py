@@ -253,8 +253,8 @@ class FunctionPlotterPage(QWidget):
         controls_layout.addLayout(function_row)
 
         domain_row = QHBoxLayout()
-        domain_label = QLabel("DOMAIN")
-        domain_label.setObjectName("sectionLabel")
+        range_label = QLabel("X-AXIS RANGE")
+        range_label.setObjectName("sectionLabel")
         start_label = QLabel("START X")
         start_label.setObjectName("fieldLabel")
         self.start_edit = _create_input("-10")
@@ -268,7 +268,7 @@ class FunctionPlotterPage(QWidget):
         self.plot_button.clicked.connect(
             lambda _checked=False: self.plot_requested.emit()
         )
-        domain_row.addWidget(domain_label)
+        domain_row.addWidget(range_label)
         domain_row.addWidget(start_label)
         domain_row.addWidget(self.start_edit)
         domain_row.addWidget(end_label)

@@ -40,7 +40,11 @@ class GraphPlotter:
         with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
             x_values = np.linspace(start_value, end_value, self.NUM_POINTS)
             y_values = function.evaluate(x_values)
-        if not np.all(np.isfinite(x_values)) or not np.all(np.isfinite(y_values)):
+        if (
+            not np.all(np.isfinite(x_values))
+            or np.any(np.isinf(y_values))
+            or not np.any(np.isfinite(y_values))
+        ):
             raise ValueError("The selected interval produces values too large to plot.")
 
         self.axes.clear()
@@ -60,5 +64,6 @@ class GraphPlotter:
         self.axes.grid(True, color="#263449", alpha=0.8)
         for spine in self.axes.spines.values():
             spine.set_color("#30445f")
+        self.axes.set_xlim(start_value, end_value)
         self.figure.tight_layout()
         return self.figure
