@@ -1,33 +1,61 @@
 """Connect the calculator interface to parsing and mathematical evaluation."""
 
 import math
+import re
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QEvent, QObject, Qt, pyqtSignal
+from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import (
     QApplication,
     QButtonGroup,
-    QFrame,
-    QHBoxLayout,
-    QLabel,
+    QFileDialog,
     QMainWindow,
-    QPushButton,
-    QStackedWidget,
-    QVBoxLayout,
-    QWidget,
+    QMessageBox,
 )
 
-from core import AngleMode, ErrorHandler, ExpressionParser, MathEngine
+from core import (
+    AngleMode,
+    CalculusEngine,
+    CalculusOperation,
+    ErrorHandler,
+    ExpressionParser,
+    HistoryManager,
+    MathEngine,
+)
 from core.plot import GraphPlotter
 from core.solver import SystemSolver
 from gui.ui import Ui_ScientificCalculatorWindow
-from gui.workspaces import FunctionPlotterPage, HomePage, SystemSolverPage
+from gui.workspaces import (
+    CalculusPage,
+    FunctionPlotterPage,
+    HistoryPage,
+    HomePage,
+    SystemSolverPage,
+    build_workspace_shell,
+)
 
 _DISPLAY_OPERATORS = {
     "*": "\N{MULTIPLICATION SIGN}",
     "/": "\N{DIVISION SIGN}",
 }
+
+
+class _CalculatorInputFilter(QObject):
+    """Intercept Space for calculation while leaving normal editing keys intact."""
+
+    calculate_requested = pyqtSignal()
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if (
+            isinstance(event, QKeyEvent)
+            and event.type() == QEvent.Type.KeyPress
+            and event.key() == Qt.Key.Key_Space
+        ):
+            self.calculate_requested.emit()
+            return True
+        return super().eventFilter(watched, event)
 
 
 class CalculatorController:
@@ -48,6 +76,8 @@ class CalculatorController:
         self._parser = ExpressionParser()
         self._calc_engine = MathEngine()
         self._error_handler = ErrorHandler()
+        self._history = HistoryManager()
+        self._calculus_engine = CalculusEngine()
         self._plotter = GraphPlotter()
         self._solver: SystemSolver | None = None
         self._angle_group = QButtonGroup(self._window)
@@ -58,6 +88,7 @@ class CalculatorController:
         self._build_workspace_shell()
         self.init_ui()
         self._connect_signals()
+        self._application.aboutToQuit.connect(self._history.close)
         stylesheet_path = (
             Path(__file__).resolve().parents[1] / "qt_designer" / "style.qss"
         )
@@ -76,8 +107,8 @@ class CalculatorController:
             AngleMode.RADIAN if self._ui.radiansButton.isChecked() else AngleMode.DEGREE
         )
         self._calc_engine.set_angle_mode(mode)
-        self._ui.expressionInput.setReadOnly(True)
-        self._ui.expressionInput.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._ui.expressionInput.setReadOnly(False)
+        self._ui.expressionInput.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._ui.resultLabel.setWordWrap(True)
         self._set_result_text("0")
         self._sync_display()
@@ -139,14 +170,32 @@ class CalculatorController:
         self._ui.backspaceButton.clicked.connect(self.on_delete_clicked)
         self._ui.signButton.clicked.connect(self.on_toggle_sign_clicked)
         self._ui.equalsButton.clicked.connect(self.on_calculate_clicked)
+        self._ui.expressionInput.returnPressed.connect(self.on_calculate_clicked)
+        self._ui.expressionInput.textEdited.connect(
+            lambda _text: self._set_result_text("0")
+        )
+        self._input_filter = _CalculatorInputFilter(self._window)
+        self._input_filter.calculate_requested.connect(self.on_space_shortcut)
+        self._ui.expressionInput.installEventFilter(self._input_filter)
         self._ui.degreesButton.toggled.connect(
             lambda checked: checked and self.on_angle_mode_toggled(AngleMode.DEGREE)
         )
         self._ui.radiansButton.toggled.connect(
             lambda checked: checked and self.on_angle_mode_toggled(AngleMode.RADIAN)
         )
+        for name, button in self._navigation_buttons.items():
+            button.clicked.connect(
+                lambda _checked=False, target=name: self._show_workspace(target)
+            )
         self._solver_page.solve_requested.connect(self.on_solve_clicked)
         self._plotter_page.plot_requested.connect(self.on_plot_clicked)
+        self._plotter_page.export_requested.connect(self.on_export_clicked)
+        self._calculus_page.operation_requested.connect(self.on_calculus_clicked)
+        self._history_page.entry_selected.connect(self.on_history_entry_selected)
+        self._home_page.entry_selected.connect(self.on_history_entry_selected)
+        self._home_page.view_history_button.clicked.connect(
+            lambda: self._show_workspace("History")
+        )
         self._home_page.calculator_button.clicked.connect(
             lambda: self._show_workspace("Calculator")
         )
@@ -155,6 +204,12 @@ class CalculatorController:
         )
         self._home_page.plotter_button.clicked.connect(
             lambda: self._show_workspace("Function Plotter")
+        )
+        self._home_page.calculus_button.clicked.connect(
+            lambda: self._show_workspace("Calculus")
+        )
+        self._home_page.history_button.clicked.connect(
+            lambda: self._show_workspace("History")
         )
 
     def _build_workspace_shell(self) -> None:
@@ -168,67 +223,34 @@ class CalculatorController:
         self._home_page = HomePage()
         self._solver_page = SystemSolverPage()
         self._plotter_page = FunctionPlotterPage(self._plotter.figure)
-
-        pages = {
+        self._calculus_page = CalculusPage()
+        self._history_page = HistoryPage()
+        self._workspace_pages = {
             "Home": self._home_page,
             "Calculator": self._calculator_page,
             "System Solver": self._solver_page,
             "Function Plotter": self._plotter_page,
+            "Calculus": self._calculus_page,
+            "History": self._history_page,
         }
-
-        root = QWidget()
-        root.setObjectName("appRoot")
-        root_layout = QHBoxLayout(root)
-        root_layout.setContentsMargins(0, 0, 0, 0)
-        root_layout.setSpacing(0)
-
-        sidebar = QFrame()
-        sidebar.setObjectName("sidebarPanel")
-        sidebar.setFixedWidth(220)
-        sidebar_layout = QVBoxLayout(sidebar)
-        sidebar_layout.setContentsMargins(18, 22, 18, 18)
-        sidebar_layout.setSpacing(10)
-
-        brand = QLabel("Scientific\nCalculator")
-        brand.setObjectName("appBrand")
-        sidebar_layout.addWidget(brand)
-        section_label = QLabel("WORKSPACE")
-        section_label.setObjectName("sidebarSectionLabel")
-        sidebar_layout.addWidget(section_label)
-
-        self._navigation_group = QButtonGroup(sidebar)
-        self._navigation_group.setExclusive(True)
-        self._navigation_buttons: dict[str, QPushButton] = {}
-        self._workspace_pages = pages
-        self._workspace_stack = QStackedWidget()
-
-        for name, page in pages.items():
-            button = QPushButton(name)
-            button.setProperty("navButton", True)
-            button.setCheckable(True)
-            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            self._navigation_group.addButton(button)
-            self._navigation_buttons[name] = button
-            button.clicked.connect(
-                lambda _checked=False, target=name: self._show_workspace(target)
-            )
-            sidebar_layout.addWidget(button)
-            self._workspace_stack.addWidget(page)
-
-        sidebar_layout.addStretch(1)
-        footer = QLabel("EE202 • OOP Project\nPyQt Desktop Interface")
-        footer.setObjectName("sidebarFooter")
-        sidebar_layout.addWidget(footer)
-
-        root_layout.addWidget(sidebar)
-        root_layout.addWidget(self._workspace_stack, 1)
-        self._window.setCentralWidget(root)
-        self._show_workspace("Calculator")
+        (
+            self._navigation_buttons,
+            self._workspace_stack,
+        ) = build_workspace_shell(self._window, self._workspace_pages)
+        self._show_workspace("Home")
 
     def _show_workspace(self, name: str) -> None:
         """Switch pages and keep the active navigation item in sync."""
+        if name in {"Home", "History"}:
+            self._refresh_history_views()
         self._workspace_stack.setCurrentWidget(self._workspace_pages[name])
         self._navigation_buttons[name].setChecked(True)
+
+    def _refresh_history_views(self) -> None:
+        """Refresh both places that present saved calculator activity."""
+        entries = self._history.get_entries()
+        self._history_page.refresh(entries)
+        self._home_page.refresh_recent(entries)
 
     def on_solve_clicked(self) -> None:
         """Read two equations, solve them, and display the result or error."""
@@ -242,13 +264,29 @@ class CalculatorController:
 
         self._solver_page.show_result(x, y)
 
-    def on_plot_clicked(self) -> None:
-        """Plot the selected predefined function over the entered interval."""
+    def on_plot_clicked(self, *_args: object) -> None:
+        """Plot the selected predefined or custom function with current styling."""
+        function_name = self._plotter_page.function_combo.currentText()
+        custom_expression = self._plotter_page.custom_edit.text()
+        if (
+            function_name in self._plotter_page.PREDEFINED_EXPRESSIONS
+            and custom_expression
+            == self._plotter_page.PREDEFINED_EXPRESSIONS[function_name]
+        ):
+            custom_expression = ""
+        elif not custom_expression.strip():
+            self._plotter_page.show_error("Enter or select a function.")
+            return
+
         try:
             self._plotter.plot(
-                self._plotter_page.function_combo.currentText(),
+                function_name,
                 self._plotter_page.start_edit.text(),
                 self._plotter_page.end_edit.text(),
+                custom_expression=custom_expression,
+                line_style=self._plotter_page.line_style_combo.currentData(),
+                marker=self._plotter_page.marker_combo.currentData(),
+                color=self._plotter_page.color_combo.currentData(),
             )
         except ValueError as error:
             self._plotter_page.show_error(str(error))
@@ -257,38 +295,114 @@ class CalculatorController:
         self._plotter_page.error_label.clear()
         self._plotter_page.canvas.draw()
 
+    def on_export_clicked(self) -> None:
+        """Choose an image path and export the current graph."""
+        path, _selected_filter = QFileDialog.getSaveFileName(
+            self._window,
+            "Save Graph",
+            "graph.png",
+            "PNG image (*.png);;PDF document (*.pdf);;SVG image (*.svg)",
+        )
+        if not path:
+            return
+        try:
+            self._plotter.save(path)
+        except (OSError, ValueError) as error:
+            self._plotter_page.show_error(f"Could not save graph: {error}")
+            return
+        self._plotter_page.error_label.clear()
+        QMessageBox.information(self._window, "Graph saved", f"Graph saved to:\n{path}")
+
+    def on_calculus_clicked(self) -> None:
+        """Run the selected calculus operation and show its symbolic result."""
+        page = self._calculus_page
+        expression = page.expression_edit.text()
+        operation = (
+            CalculusOperation.DERIVATIVE
+            if page.is_differentiation
+            else CalculusOperation.INTEGRAL
+        )
+        try:
+            if operation == CalculusOperation.DERIVATIVE:
+                result = self._calculus_engine.differentiate(expression)
+            elif not page.is_definite_integral:
+                result = self._calculus_engine.integrate_indefinite(expression)
+            else:
+                result = self._calculus_engine.integrate_definite(
+                    expression,
+                    page.lower_edit.text(),
+                    page.upper_edit.text(),
+                )
+        except ValueError as error:
+            page.show_error(str(error))
+            return
+
+        page.show_result(result)
+
+    def on_history_entry_selected(self, expression: str, kind: str) -> None:
+        """Restore a history entry to the calculator and recalculate successes."""
+        self._show_workspace("Calculator")
+        self._ui.expressionInput.setText(expression)
+        self._ui.expressionInput.setCursorPosition(len(expression))
+        if kind == "Calculation":
+            self._calculate_expression(record_history=False)
+        else:
+            self._set_result_text("0")
+        self._ui.expressionInput.setFocus()
+
     def on_token_button_clicked(self, token: str) -> None:
-        """Append keypad input or apply a scientific-operation shortcut."""
+        """Insert keypad input at the cursor or apply a scientific shortcut."""
         if not token:
             return
 
+        self._parser.set_expression_text(self._ui.expressionInput.text())
         if token == "e^x(":
             self._parser.insert_exponential()
+            self._sync_display()
         elif token in {"x²(", "x³("}:
             exponent = 2 if token == "x²(" else 3
             if not self._parser.apply_power(exponent):
                 return
+            self._sync_display()
         elif token == "1/x(":
             self._parser.apply_reciprocal()
+            self._sync_display()
+        elif token == ".":
+            self._insert_decimal_point()
         else:
-            if not self._parser.token_list and token in {"*", "/", "^"}:
+            if not self._parser.token_list and token in {"*", "/", "^", "%"}:
                 return
-            self._parser.add_token(token)
+            display_token = token
+            for operator, glyph in _DISPLAY_OPERATORS.items():
+                display_token = display_token.replace(operator, glyph)
+            self._ui.expressionInput.insert(display_token)
 
         self._set_result_text("0")
-        self._sync_display()
+
+    def _insert_decimal_point(self) -> None:
+        """Insert a decimal at the cursor without creating an invalid number."""
+        field = self._ui.expressionInput
+        if field.hasSelectedText():
+            field.insert("0.")
+            return
+
+        prefix = field.text()[: field.cursorPosition()]
+        number_match = re.search(r"\d*\.?\d*$", prefix)
+        current_number = number_match.group() if number_match else ""
+        if "." in current_number:
+            return
+        field.insert("." if current_number else "0.")
 
     def on_delete_clicked(self) -> None:
-        """Delete the final token or digit from the expression."""
-        self._parser.delete_token()
+        """Delete the selection or character before the calculator cursor."""
+        self._ui.expressionInput.backspace()
         self._set_result_text("0")
-        self._sync_display()
 
     def on_clear_clicked(self) -> None:
         """Clear the expression and reset the result."""
         self._parser.clear()
+        self._ui.expressionInput.clear()
         self._set_result_text("0")
-        self._sync_display()
 
     def on_angle_mode_toggled(self, mode: AngleMode) -> None:
         """Set the calculation engine's trigonometric angle mode."""
@@ -296,6 +410,12 @@ class CalculatorController:
 
     def on_calculate_clicked(self) -> None:
         """Validate and evaluate the current expression."""
+        self._calculate_expression(record_history=True)
+
+    def _calculate_expression(self, *, record_history: bool) -> None:
+        """Evaluate input and optionally add the attempt to the saved history."""
+        expression = self._ui.expressionInput.text()
+        self._parser.set_expression_text(expression)
         tokens = self._parser.token_list
         if not self._error_handler.validate_syntax(tokens):
             error = (
@@ -305,6 +425,9 @@ class CalculatorController:
             )
             _, message = self._error_handler.translate_exception(error)
             self._show_error(message)
+            if record_history:
+                self._history.add_error(expression, message)
+                self._refresh_history_views()
             return
 
         try:
@@ -314,16 +437,28 @@ class CalculatorController:
         except (ArithmeticError, TypeError, ValueError) as error:
             _, message = self._error_handler.translate_exception(error)
             self._show_error(message)
+            if record_history:
+                self._history.add_error(expression, message)
+                self._refresh_history_views()
             return
 
-        self._set_result_text(self._format_result(result))
-        self._sync_display()
+        result_text = self._format_result(result)
+        self._set_result_text(result_text)
+        if record_history:
+            self._history.add_calculation(expression, result_text)
+            self._refresh_history_views()
 
     def on_toggle_sign_clicked(self) -> None:
         """Toggle the sign of the final operand."""
+        self._parser.set_expression_text(self._ui.expressionInput.text())
         self._parser.toggle_sign()
-        self._set_result_text("0")
         self._sync_display()
+        self._set_result_text("0")
+
+    def on_space_shortcut(self) -> None:
+        """Calculate when Space is pressed from the calculator workspace."""
+        if self._workspace_stack.currentWidget() == self._calculator_page:
+            self.on_calculate_clicked()
 
     def _show_error(self, message: str) -> None:
         self._set_result_text(message, is_error=True)
@@ -340,6 +475,7 @@ class CalculatorController:
         for operator, glyph in _DISPLAY_OPERATORS.items():
             expression = expression.replace(operator, glyph)
         self._ui.expressionInput.setText(expression)
+        self._ui.expressionInput.setCursorPosition(len(expression))
 
     @staticmethod
     def _format_result(result: float) -> str:

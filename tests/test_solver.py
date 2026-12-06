@@ -25,6 +25,22 @@ class SystemSolverTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "finite numbers"):
             LinearEquation(float("nan"), 1, 2)
 
+    def test_rejects_invalid_tolerance_and_overflowing_systems(self) -> None:
+        equations = (LinearEquation(1, 0, 1), LinearEquation(0, 1, 1))
+        for tolerance in (0, float("inf")):
+            with (
+                self.subTest(tolerance=tolerance),
+                self.assertRaisesRegex(ValueError, "Tolerance"),
+            ):
+                SystemSolver(*equations, tolerance=tolerance)
+
+        solver = SystemSolver(
+            LinearEquation(1e308, 1e308, 1),
+            LinearEquation(1e308, -1e308, 1),
+        )
+        with self.assertRaisesRegex(ValueError, "too large"):
+            solver.solve()
+
 
 if __name__ == "__main__":
     unittest.main()

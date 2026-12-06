@@ -14,11 +14,16 @@ class CalculatorController {
     - _calc_engine: MathEngine
     - _solver: SystemSolver
     - _plotter: GraphPlotter
+    - _calculus_engine: CalculusEngine
+    - _history: HistoryManager
     - _home_page: HomePage
     - _solver_page: SystemSolverPage
     - _plotter_page: FunctionPlotterPage
+    - _calculus_page: CalculusPage
+    - _history_page: HistoryPage
     + on_solve_clicked(): void
     + on_plot_clicked(): void
+    + on_calculus_clicked(): void
 }
 
 class LinearEquation {
@@ -38,6 +43,7 @@ class PredefinedFunction {
     + name: str
     + equation: str
     + evaluate(x_values): ndarray
+    + evaluate_custom(expression, x_values): ndarray
     + check_domain(start: float, end: float): void
     + available_functions(): list[str]
 }
@@ -47,7 +53,8 @@ class GraphPlotter {
     + figure: Figure
     + axes: Axes
     + validate_interval(start, end): tuple[float, float]
-    + plot(function_name, start, end): Figure
+    + plot(function_name, start, end, custom_expression, style): Figure
+    + save(path): void
 }
 
 class SystemSolverPage {
@@ -60,12 +67,38 @@ class HomePage {
     + calculator_button: QPushButton
     + solver_button: QPushButton
     + plotter_button: QPushButton
+    + calculus_button: QPushButton
+    + history_button: QPushButton
 }
 
 class FunctionPlotterPage {
     + plot_requested: Signal
+    + export_requested: Signal
     + canvas: FigureCanvasQTAgg
     + show_error(message: str): void
+}
+
+class CalculusEngine {
+    + differentiate(expression: str): str
+    + integrate_indefinite(expression: str): str
+    + integrate_definite(expression, lower_bound, upper_bound): str
+}
+
+class CalculusPage {
+    + operation_requested: Signal
+    + show_result(result: str): void
+    + show_error(message: str): void
+}
+
+class HistoryManager {
+    + add_calculation(expression, result): void
+    + add_error(expression, message): void
+    + get_entries(): list
+    + close(): void
+}
+
+class HistoryPage {
+    + refresh(entries): void
 }
 
 class ExpressionParser
@@ -75,10 +108,14 @@ CalculatorController --> ExpressionParser
 CalculatorController --> MathEngine
 CalculatorController --> SystemSolver
 CalculatorController --> GraphPlotter
+CalculatorController --> CalculusEngine
+CalculatorController --> HistoryManager
 CalculatorController --> HomePage
 CalculatorController --> SystemSolverPage
 CalculatorController --> FunctionPlotterPage
+CalculatorController --> CalculusPage
+CalculatorController --> HistoryPage
 SystemSolver "1" --> "2" LinearEquation : solves
-GraphPlotter ..> PredefinedFunction : samples
+GraphPlotter ..> PredefinedFunction : samples/evaluates
 FunctionPlotterPage *-- FigureCanvasQTAgg : embeds
 @enduml

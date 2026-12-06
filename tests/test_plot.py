@@ -1,12 +1,95 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 from matplotlib.figure import Figure
 
 from core.plot import GraphPlotter
+from core.predefined_function import PredefinedFunction
 
 
 class GraphPlotterTests(unittest.TestCase):
+    def test_keeps_all_required_predefined_functions_and_graph_labels(self) -> None:
+        expected = {
+            "Linear",
+            "Quadratic",
+            "Cubic",
+            "Sine",
+            "Cosine",
+            "Exponential",
+            "Natural logarithm",
+        }
+        self.assertEqual(set(PredefinedFunction.available_functions()), expected)
+
+        plotter = GraphPlotter()
+        for name in expected:
+            with self.subTest(function=name):
+                start, end = (0.1, 2) if name == "Natural logarithm" else (-2, 2)
+                plotter.plot(name, start, end)
+                self.assertEqual(plotter.axes.get_xlabel(), "x")
+                self.assertEqual(plotter.axes.get_ylabel(), "f(x)")
+                self.assertTrue(
+                    any(line.get_visible() for line in plotter.axes.get_xgridlines())
+                )
+                self.assertIn(f"[{start:g}, {end:g}]", plotter.axes.get_title())
+
+    def test_saves_current_figure_as_an_image(self) -> None:
+        plotter = GraphPlotter()
+        plotter.plot("Sine", -2, 2)
+
+        with tempfile.TemporaryDirectory() as directory:
+            image_path = Path(directory) / "plot.png"
+            plotter.save(str(image_path))
+            self.assertTrue(image_path.is_file())
+            self.assertGreater(image_path.stat().st_size, 0)
+
+    def test_plots_a_safe_custom_function_with_selected_style(self) -> None:
+        plotter = GraphPlotter()
+
+        plotter.plot(
+            "Sine",
+            -2,
+            2,
+            custom_expression="x^2",
+            line_style="--",
+            marker="o",
+            color="#ef4444",
+        )
+
+        line = plotter.axes.lines[0]
+        x_values, y_values = line.get_data()
+        np.testing.assert_allclose(y_values, x_values**2)
+        self.assertEqual(line.get_linestyle(), "--")
+        self.assertEqual(line.get_marker(), "o")
+        self.assertEqual(line.get_color(), "#ef4444")
+        self.assertIn("x^2", plotter.axes.get_title())
+
+    def test_custom_function_masks_invalid_domain_and_rejects_python_code(self) -> None:
+        plotter = GraphPlotter()
+        plotter.plot("Sine", -2, 2, custom_expression="ln(x)")
+        y_values = plotter.axes.lines[0].get_ydata()
+        self.assertTrue(
+            np.isnan(y_values[plotter.axes.lines[0].get_xdata() <= 0]).all()
+        )
+        self.assertTrue(np.any(np.isfinite(y_values)))
+
+        with self.assertRaisesRegex(ValueError, "valid mathematical expression"):
+            plotter.plot(
+                "Sine", -2, 2, custom_expression="__import__('os').system('x')"
+            )
+
+        with self.assertRaisesRegex(ValueError, "no real values"):
+            plotter.plot("Sine", 1, 2, custom_expression="sqrt(-x)")
+
+    def test_custom_constant_function_is_broadcast_over_the_interval(self) -> None:
+        plotter = GraphPlotter()
+
+        plotter.plot("Sine", -1, 1, custom_expression="3")
+
+        _, y_values = plotter.axes.lines[0].get_data()
+        np.testing.assert_array_equal(y_values, np.full(GraphPlotter.NUM_POINTS, 3.0))
+
     def test_plots_a_predefined_function_on_a_text_interval(self) -> None:
         plotter = GraphPlotter()
 
@@ -15,7 +98,11 @@ class GraphPlotterTests(unittest.TestCase):
         self.assertIsInstance(figure, Figure)
         x_values, y_values = plotter.axes.lines[0].get_data()
         self.assertEqual(len(x_values), GraphPlotter.NUM_POINTS)
-        self.assertEqual(plotter.axes.get_xlim(), (-2.0, 2.0))
+        np.testing.assert_allclose(plotter.axes.get_xlim(), (-2.08, 2.08))
+        self.assertEqual(plotter.axes.margins(), (0.02, 0.15))
+        y_min, y_max = plotter.axes.get_ylim()
+        self.assertLess(y_min, np.min(y_values))
+        self.assertGreater(y_max, np.max(y_values))
         np.testing.assert_allclose(y_values, x_values**2)
 
     def test_log_plot_keeps_only_positive_x_and_shows_negative_y_values(self) -> None:
@@ -24,7 +111,7 @@ class GraphPlotterTests(unittest.TestCase):
         plotter.plot("Natural logarithm", -2, 2)
 
         x_values, y_values = plotter.axes.lines[0].get_data()
-        self.assertEqual(plotter.axes.get_xlim(), (-2.0, 2.0))
+        np.testing.assert_allclose(plotter.axes.get_xlim(), (-2.08, 2.08))
         self.assertTrue(np.isnan(y_values[x_values <= 0]).all())
         self.assertTrue(np.any(y_values[(x_values > 0) & (x_values < 1)] < 0))
 

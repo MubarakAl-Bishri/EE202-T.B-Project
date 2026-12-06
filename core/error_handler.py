@@ -69,6 +69,7 @@ class ErrorHandler:
 
         # Operators and function-opening forms accepted by the expression grammar.
         operators = {"+", "-", "*", "/", "^"}
+        postfix_operators = {"%"}
         function_tokens = {f"{name}(" for name in function_names}
         # `depth` tracks matching parentheses; `expecting_operand` tracks grammar state.
         depth = 0
@@ -93,6 +94,10 @@ class ErrorHandler:
                 if expecting_operand:
                     return False
                 expecting_operand = True
+            elif token in postfix_operators:
+                if expecting_operand:
+                    return False
+                expecting_operand = False
             elif self._is_operand(token):
                 # A valid operand completes the current term.
                 expecting_operand = False

@@ -11,6 +11,65 @@ class ExpressionParser:
     def __init__(self) -> None:
         self._tokens: list[str] = []
 
+    def set_expression_text(self, text: str) -> None:
+        """Convert editable calculator text into the evaluator's token format."""
+        text = text.replace("\N{MULTIPLICATION SIGN}", "*")
+        text = text.replace("\N{DIVISION SIGN}", "/").replace("\N{MINUS SIGN}", "-")
+        function_names = sorted(
+            (function.value for function in MathFunction), key=len, reverse=True
+        )
+        tokens: list[str] = []
+        number_pattern = re.compile(r"(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
+        position = 0
+
+        while position < len(text):
+            if text[position].isspace():
+                position += 1
+                continue
+
+            function_token = next(
+                (
+                    f"{name}("
+                    for name in function_names
+                    if text.startswith(f"{name}(", position)
+                ),
+                None,
+            )
+            if function_token is not None:
+                tokens.append(function_token)
+                position += len(function_token)
+                continue
+
+            number_match = number_pattern.match(text, position)
+            if number_match:
+                number = number_match.group()
+                if tokens and self._is_number(tokens[-1]) and number.startswith("."):
+                    tokens.append(".")
+                    position += 1
+                else:
+                    tokens.append(number)
+                    position = number_match.end()
+                continue
+
+            character = text[position]
+            if character in {"+", "-", "*", "/", "^", "%", "(", ")", "π", "e"}:
+                tokens.append(character)
+                position += 1
+                continue
+
+            if character.isalpha():
+                end = position + 1
+                while end < len(text) and text[end].isalpha():
+                    end += 1
+                tokens.append(text[position:end])
+                position = end
+                continue
+
+            tokens.append(character)
+            position += 1
+
+        self._tokens = tokens
+
     def add_token(self, token: str) -> None:
         """Append keypad input and group adjacent digits into one number."""
         if token == ".":

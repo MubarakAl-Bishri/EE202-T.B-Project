@@ -313,6 +313,10 @@ class MathEngine:
 
                 position += 1
 
+            while position < len(tokens) and tokens[position] == "%":
+                left /= 100
+                position += 1
+
             # Process binary operators.
             while position < len(tokens):
                 operator = tokens[position]
