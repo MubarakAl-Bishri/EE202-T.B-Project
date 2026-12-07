@@ -1,0 +1,312 @@
+@startuml
+title EE202 Scientific Calculator - Final Implemented UML Class Diagram
+
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam backgroundColor #FFFFFF
+skinparam roundcorner 8
+skinparam packageStyle rectangle
+skinparam defaultFontName Arial
+skinparam dpi 300
+skinparam nodesep 40
+skinparam ranksep 55
+skinparam defaultFontSize 11
+
+top to bottom direction
+
+package "core" {
+  enum AngleMode {
+    DEGREE = "DEG"
+    RADIAN = "RAD"
+  }
+
+  enum MathFunction {
+    SIN
+    COS
+    TAN
+    ASIN
+    ACOS
+    ATAN
+    LN
+    LOG
+    EXPONENTIAL
+    SQRT
+    ROOT_SYMBOL
+    ROOT_X
+    SQUARE
+    CUBE
+    RECIPROCAL
+  }
+
+  enum ErrorType {
+    DIV_ZERO
+    DOMAIN_ERROR
+    SYNTAX_ERROR
+    EMPTY_INPUT
+    NON_NUMERIC_INPUT
+    NO_SOLUTION
+    INVALID_INPUT
+  }
+
+  enum CalculusOperation {
+    DERIVATIVE
+    INTEGRAL
+  }
+
+  class ExpressionParser {
+    -_tokens : list[str]
+    +set_expression_text(text : str) : void
+    +add_token(token : str) : void
+    +delete_token() : void
+    +clear() : void
+    +display_string : str
+    +token_list : list[str]
+    +toggle_sign() : void
+    +apply_power(exponent : int) : bool
+    +apply_reciprocal() : void
+    +insert_exponential() : void
+  }
+
+  class MathEngine {
+    -_current_result : float
+    -_angle_mode : AngleMode
+    +RESULT_EPSILON : float
+    +current_result : float
+    +angle_mode : AngleMode
+    +evaluate(token_list : list[str]) : float
+    +apply_pemdas(tokens : list[str]) : float
+    +set_angle_mode(mode : AngleMode) : void
+    +execute_trig(func : MathFunction, val : float) : float
+    +execute_arithmetic(op : str, a : float, b : float) : float
+    +execute_log_exp(func : MathFunction, val : float) : float
+    +execute_power_root(func : MathFunction, val : float) : float
+  }
+
+  class ErrorHandler {
+    -_history : list[str]
+    +validate_syntax(tokens : list[str]) : bool
+    +translate_exception(error : Exception) : tuple[ErrorType, str]
+    +get_history() : str
+    +delete_history() : void
+  }
+
+  class LinearEquation <<dataclass>> {
+    +a : float
+    +b : float
+    +c : float
+  }
+
+  class SystemSolver {
+    +eq1 : LinearEquation
+    +eq2 : LinearEquation
+    +tolerance : float
+    +__init__(eq1 : LinearEquation, eq2 : LinearEquation, tolerance : float) : void
+    +solve() : tuple[float, float]
+  }
+
+  class PredefinedFunction {
+    +name : str
+    +equation : str
+    +formula : Callable
+    +FUNCTIONS : dict
+    +CUSTOM_FUNCTIONS : dict
+    +__init__(name : str) : void
+    +evaluate(x_values : ndarray) : ndarray
+    +evaluate_custom(expression : str, x_values : ndarray) : ndarray
+    +check_domain(start : float, end : float) : void
+    +available_functions() : list[str]
+  }
+
+  class GraphPlotter {
+    +NUM_POINTS : int
+    +figure : Figure
+    +axes : Axes
+    +__init__() : void
+    +validate_interval(start : float|str, end : float|str) : tuple[float, float]
+    +plot(function_name : str, start : float|str, end : float|str, custom_expression : str, line_style : str, marker : str, color : str) : Figure
+    +save(path : str) : void
+  }
+
+  class CalculusEngine {
+    -_x : sympy.Symbol
+    -_functions : dict
+    -_binary_operators : dict
+    -_unary_operators : dict
+    +differentiate(expression : str) : str
+    +integrate_indefinite(expression : str) : str
+    +integrate_definite(expression : str, lower_bound : str, upper_bound : str) : str
+  }
+
+  class HistoryManager {
+    -_database_path : str
+    -_connection : sqlite3.Connection
+    +__init__(database_path : str|Path|None) : void
+    +add_calculation(expression : str, result : str) : void
+    +add_error(expression : str, message : str) : void
+    +get_entries() : list[tuple]
+    +close() : void
+  }
+
+  ' Enums remain in a compact vertical stack on the left of core.
+  AngleMode -[hidden]down-> MathFunction
+  MathFunction -[hidden]down-> ErrorType
+  ErrorType -[hidden]down-> CalculusOperation
+
+  ' Keep core classes aligned with the GUI workspaces they serve.
+  ExpressionParser -[hidden]right-> MathEngine
+  MathEngine -[hidden]right-> ErrorHandler
+  ErrorHandler -[hidden]right-> HistoryManager
+  HistoryManager -[hidden]down-> SystemSolver
+  SystemSolver -[hidden]right-> LinearEquation
+  LinearEquation -[hidden]right-> CalculusEngine
+  CalculusEngine -[hidden]right-> GraphPlotter
+  GraphPlotter -[hidden]right-> PredefinedFunction
+}
+
+package "gui" {
+  class _CalculatorInputFilter <<QObject>> {
+    +calculate_requested : pyqtSignal
+    +eventFilter(watched : QObject, event : QEvent) : bool
+  }
+
+  class Ui_ScientificCalculatorWindow {
+    +setupUi(window : QMainWindow) : void
+    +retranslateUi(window : QMainWindow) : void
+  }
+
+  class CalculatorController {
+    -_application : QApplication
+    -_window : QMainWindow
+    -_ui : Ui_ScientificCalculatorWindow
+    -_parser : ExpressionParser
+    -_calc_engine : MathEngine
+    -_error_handler : ErrorHandler
+    -_history : HistoryManager
+    -_calculus_engine : CalculusEngine
+    -_plotter : GraphPlotter
+    -_solver : SystemSolver?
+    -_angle_group : QButtonGroup
+    -_workspace_stack : QStackedWidget
+    +__init__() : void
+    +run() : int
+    +init_ui() : void
+    +on_solve_clicked() : void
+    +on_plot_clicked(*args : object) : void
+    +on_export_clicked() : void
+    +on_calculus_clicked() : void
+    +on_history_entry_selected(expression : str, kind : str) : void
+    +on_token_button_clicked(token : str) : void
+    +on_calculate_clicked() : void
+    +on_toggle_sign_clicked() : void
+    +on_angle_mode_toggled(mode : AngleMode) : void
+  }
+
+  class FunctionKeypad <<QWidget>> {
+    +symbol_clicked : pyqtSignal
+    +SYMBOLS : tuple
+    +__init__() : void
+  }
+
+  class WorkspaceTile <<QPushButton>> {
+    +__init__(symbol : str, title : str, description : str) : void
+  }
+
+  class HomePage <<QWidget>> {
+    +entry_selected : pyqtSignal
+    +calculator_button : WorkspaceTile
+    +solver_button : WorkspaceTile
+    +plotter_button : WorkspaceTile
+    +calculus_button : WorkspaceTile
+    +history_button : WorkspaceTile
+    +recent_list : QListWidget
+    +__init__() : void
+    +refresh_recent(entries : list) : void
+  }
+
+  class SystemSolverPage <<QWidget>> {
+    +solve_requested : pyqtSignal
+    +a1_edit : QLineEdit
+    +b1_edit : QLineEdit
+    +c1_edit : QLineEdit
+    +a2_edit : QLineEdit
+    +b2_edit : QLineEdit
+    +c2_edit : QLineEdit
+    +__init__() : void
+    +read_equations() : tuple[LinearEquation, LinearEquation]
+    +show_result(x : float, y : float) : void
+    +show_error(message : str) : void
+  }
+
+  class FunctionPlotterPage <<QWidget>> {
+    +plot_requested : pyqtSignal
+    +export_requested : pyqtSignal
+    +PREDEFINED_EXPRESSIONS : dict
+    +function_combo : QComboBox
+    +custom_edit : QLineEdit
+    +start_edit : QLineEdit
+    +end_edit : QLineEdit
+    +canvas : FigureCanvasQTAgg
+    +__init__(figure : Figure) : void
+    +show_error(message : str) : void
+  }
+
+  class HistoryPage <<QWidget>> {
+    +entry_selected : pyqtSignal
+    +entries_list : QListWidget
+    +__init__() : void
+    +refresh(entries : list) : void
+  }
+
+  class CalculusPage <<QWidget>> {
+    +operation_requested : pyqtSignal
+    +expression_edit : QLineEdit
+    +is_differentiation : bool
+    +is_definite_integral : bool
+    +__init__() : void
+    +show_result(result : str) : void
+    +show_error(message : str) : void
+  }
+
+  ' Helper widgets stay stacked vertically on the right of the controller.
+  CalculatorController -[hidden]right-> Ui_ScientificCalculatorWindow
+  Ui_ScientificCalculatorWindow -[hidden]down-> _CalculatorInputFilter
+  _CalculatorInputFilter -[hidden]down-> FunctionKeypad
+  FunctionKeypad -[hidden]down-> WorkspaceTile
+
+  ' Workspace pages form one clean row below the controller.
+  CalculatorController -[hidden]down-> HomePage
+  HomePage -[hidden]right-> HistoryPage
+  HistoryPage -[hidden]right-> SystemSolverPage
+  SystemSolverPage -[hidden]right-> CalculusPage
+  CalculusPage -[hidden]right-> FunctionPlotterPage
+}
+
+' Upward core composition spokes around the controller.
+CalculatorController "1" *-up- "1" ExpressionParser
+CalculatorController "1" *-up- "1" MathEngine
+CalculatorController "1" *-up- "1" ErrorHandler
+CalculatorController "1" *-up- "1" HistoryManager
+CalculatorController "1" *-up- "1" CalculusEngine
+CalculatorController "1" *-up- "1" GraphPlotter
+CalculatorController "1" --> "0..1" SystemSolver : associates 
+' associates
+
+' Downward workspace composition spokes.
+CalculatorController "1" *-down- "1" HomePage
+CalculatorController "1" *-down- "1" HistoryPage
+CalculatorController "1" *-down- "1" SystemSolverPage
+CalculatorController "1" *-down- "1" CalculusPage
+CalculatorController "1" *-down- "1" FunctionPlotterPage
+
+' Remaining compositions and GUI relationships.
+CalculatorController "1" *-right- "1" Ui_ScientificCalculatorWindow
+CalculatorController "1" *-right- "1" _CalculatorInputFilter
+
+SystemSolver "1" o-- "2" LinearEquation : aggregates
+SystemSolverPage ..> LinearEquation : creates
+GraphPlotter ..> PredefinedFunction : uses
+
+' Center core directly above the controller.
+ErrorHandler -[hidden]down-> CalculatorController
+
+@enduml
