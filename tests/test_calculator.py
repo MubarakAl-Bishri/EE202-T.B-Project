@@ -95,6 +95,38 @@ class CalculatorInputTests(unittest.TestCase):
                 parser.set_expression_text(expression)
                 self.assertAlmostEqual(engine.evaluate(parser.token_list), expected)
 
+    def test_inverse_trigonometric_functions_in_degree_mode(self) -> None:
+        parser = ExpressionParser()
+        engine = MathEngine()
+        engine.set_angle_mode(AngleMode.DEGREE)
+
+        for expression, expected in (
+            ("asin(0.5)", 30.0),
+            ("acos(0.5)", 60.0),
+            ("atan(1)", 45.0),
+        ):
+            with self.subTest(expression=expression):
+                parser.set_expression_text(expression)
+                self.assertAlmostEqual(engine.evaluate(parser.token_list), expected)
+
+    def test_inverse_trigonometric_functions_in_radian_mode(self) -> None:
+        parser = ExpressionParser()
+        engine = MathEngine()
+        engine.set_angle_mode(AngleMode.RADIAN)
+
+        for expression, expected in (
+            ("asin(0.5)", 0.5235987755982989),
+            ("acos(0.5)", 1.0471975511965976),
+            ("atan(1)", 0.7853981633974483),
+        ):
+            with self.subTest(expression=expression):
+                parser.set_expression_text(expression)
+                self.assertAlmostEqual(
+                    engine.evaluate(parser.token_list),
+                    expected,
+                    places=12,
+                )
+
     def test_syntax_validation_rejects_incomplete_groups_and_operators(self) -> None:
         parser = ExpressionParser()
         handler = ErrorHandler()

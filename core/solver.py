@@ -42,9 +42,18 @@ class SystemSolver:
         if not math.isfinite(determinant):
             raise ValueError("Equation coefficients are too large to solve reliably.")
 
-        scale = max(abs(first_product), abs(second_product))
-        if scale == 0 or abs(determinant) <= self.tolerance * scale:
-            raise ValueError("No unique solution (the lines are parallel or the same).")
+        if abs(determinant) <= self.tolerance:
+            det_x = self.eq1.c * self.eq2.b - self.eq2.c * self.eq1.b
+            det_y = self.eq1.a * self.eq2.c - self.eq2.a * self.eq1.c
+            if not (math.isfinite(det_x) and math.isfinite(det_y)):
+                raise ValueError(
+                    "Equation coefficients are too large to solve reliably."
+                )
+            if abs(det_x) <= self.tolerance and abs(det_y) <= self.tolerance:
+                raise ValueError(
+                    "Infinitely many solutions (coincident/dependent lines)."
+                )
+            raise ValueError("No solution (parallel/inconsistent lines).")
 
         x = (self.eq1.c * self.eq2.b - self.eq2.c * self.eq1.b) / determinant
         y = (self.eq1.a * self.eq2.c - self.eq2.a * self.eq1.c) / determinant

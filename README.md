@@ -14,7 +14,7 @@ two-equation linear solver, and a customizable function plotter.
 
 ## Requirements
 
-- Python 3.14 or newer
+- Python 3.11 or newer
 - [uv](https://docs.astral.sh/uv/)
 
 ## Run the application

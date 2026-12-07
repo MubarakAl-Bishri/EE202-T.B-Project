@@ -3,7 +3,7 @@ name = "ee250-tb-project"
 version = "0.1.0"
 description = "PyQt6 scientific calculator for the EE250 T.B. project"
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.11"
 dependencies = [
     "matplotlib>=3.10.0",
     "pyqt6>=6.12.0",

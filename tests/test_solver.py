@@ -12,13 +12,28 @@ class SystemSolverTests(unittest.TestCase):
 
         self.assertEqual(solver.solve(), (3.0, 1.0))
 
-    def test_rejects_parallel_or_coincident_lines(self) -> None:
+    def test_rejects_parallel_lines_as_no_solution(self) -> None:
+        solver = SystemSolver(
+            LinearEquation(2, 4, 6),
+            LinearEquation(1, 2, 5),
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "No solution \\(parallel/inconsistent lines\\)",
+        ):
+            solver.solve()
+
+    def test_rejects_coincident_lines_as_infinitely_many_solutions(self) -> None:
         solver = SystemSolver(
             LinearEquation(2, 4, 6),
             LinearEquation(1, 2, 3),
         )
 
-        with self.assertRaisesRegex(ValueError, "No unique solution"):
+        with self.assertRaisesRegex(
+            ValueError,
+            "Infinitely many solutions \\(coincident/dependent lines\\)",
+        ):
             solver.solve()
 
     def test_rejects_non_finite_coefficients(self) -> None:
