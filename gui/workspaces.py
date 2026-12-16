@@ -192,7 +192,7 @@ class WorkspaceTile(QPushButton):
 class HomePage(QWidget):
     """Dashboard with workspace launchers and recent calculator activity."""
 
-    entry_selected = pyqtSignal(str, str)
+    entry_selected = pyqtSignal(str, str, str, str)
 
     def __init__(self) -> None:
         super().__init__()
@@ -285,7 +285,7 @@ class HomePage(QWidget):
             2,
             "↻",
             "History",
-            "Return to recent calculations and errors.",
+            "Review and replay saved calculator actions.",
         )
         launch_layout.addLayout(launch_grid, 1)
         self.dashboard_layout.addWidget(launch_card, 1)
@@ -305,7 +305,9 @@ class HomePage(QWidget):
         recent_header.addWidget(recent_title)
         recent_header.addStretch(1)
         recent_layout.addLayout(recent_header)
-        recent_subtitle = QLabel("Your latest calculations and errors.")
+        recent_subtitle = QLabel(
+            "Recent calculator, solver, plotter, and calculus actions."
+        )
         recent_subtitle.setObjectName("workspaceSubtitle")
         recent_subtitle.setSizePolicy(
             QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed
@@ -351,16 +353,21 @@ class HomePage(QWidget):
         grid.addWidget(tile, row, column, 1, column_span)
         return tile
 
-    def refresh_recent(self, entries: list[tuple[str, str, str, str]]) -> None:
-        """Show the four newest stored calculations and errors."""
+    def refresh_recent(self, entries: list[tuple[str, ...]]) -> None:
+        """Show the four newest stored actions."""
         self.recent_list.clear()
-        for kind, expression, details, timestamp in entries[:4]:
+        for entry in entries[:4]:
+            kind, expression, details, timestamp = entry[:4]
+            action = entry[4] if len(entry) > 4 else "Expression evaluation"
+            context = entry[5] if len(entry) > 5 else "{}"
             item = QListWidgetItem(
-                f"{expression}  =  {details}\n{kind}  ·  {timestamp}"
+                f"{action}: {expression}  =  {details}\n{kind}  ·  {timestamp}"
             )
-            item.setData(Qt.ItemDataRole.UserRole, expression)
+            item.setData(Qt.ItemDataRole.UserRole, action)
             item.setData(Qt.ItemDataRole.UserRole + 1, kind)
-            item.setToolTip(f"{expression} = {details}")
+            item.setData(Qt.ItemDataRole.UserRole + 2, expression)
+            item.setData(Qt.ItemDataRole.UserRole + 3, context)
+            item.setToolTip(f"{action}: {expression} = {details}")
             self.recent_list.addItem(item)
 
         has_entries = self.recent_list.count() > 0
@@ -368,10 +375,12 @@ class HomePage(QWidget):
         self.recent_empty_label.setVisible(not has_entries)
 
     def _on_recent_item_clicked(self, item: QListWidgetItem) -> None:
-        expression = item.data(Qt.ItemDataRole.UserRole)
+        action = item.data(Qt.ItemDataRole.UserRole)
         kind = item.data(Qt.ItemDataRole.UserRole + 1)
-        if expression is not None and kind is not None:
-            self.entry_selected.emit(expression, kind)
+        expression = item.data(Qt.ItemDataRole.UserRole + 2)
+        context = item.data(Qt.ItemDataRole.UserRole + 3)
+        if action is not None and kind is not None and expression is not None:
+            self.entry_selected.emit(action, kind, expression, context or "{}")
 
 
 class _SolverEquationInput(QLineEdit):
@@ -806,16 +815,16 @@ class FunctionPlotterPage(QWidget):
 
 
 class HistoryPage(QWidget):
-    """Display saved calculator results and errors in newest-first order."""
+    """Display saved calculator actions in newest-first order."""
 
-    entry_selected = pyqtSignal(str, str)
+    entry_selected = pyqtSignal(str, str, str, str)
 
     def __init__(self) -> None:
         super().__init__()
         layout = _create_page(
             self,
             "Calculation History",
-            "Previous calculations and errors are stored locally.",
+            "Saved actions can be reopened and rerun in their original workspace.",
         )
         card, card_layout = _create_card()
         self.entries_list = QListWidget()
@@ -825,21 +834,30 @@ class HistoryPage(QWidget):
         card_layout.addWidget(self.entries_list)
         layout.addWidget(card, 1)
 
-    def refresh(self, entries: list[tuple[str, str, str, str]]) -> None:
+    def refresh(self, entries: list[tuple[str, ...]]) -> None:
         """Replace the displayed rows with the latest database entries."""
         self.entries_list.clear()
-        for kind, expression, details, timestamp in entries:
-            item = QListWidgetItem(f"{timestamp}  |  {kind}: {expression} = {details}")
-            item.setData(Qt.ItemDataRole.UserRole, expression)
+        for entry in entries:
+            kind, expression, details, timestamp = entry[:4]
+            action = entry[4] if len(entry) > 4 else "Expression evaluation"
+            context = entry[5] if len(entry) > 5 else "{}"
+            item = QListWidgetItem(
+                f"{timestamp}  |  {action}: {expression} = {details} ({kind})"
+            )
+            item.setData(Qt.ItemDataRole.UserRole, action)
             item.setData(Qt.ItemDataRole.UserRole + 1, kind)
+            item.setData(Qt.ItemDataRole.UserRole + 2, expression)
+            item.setData(Qt.ItemDataRole.UserRole + 3, context)
             self.entries_list.addItem(item)
 
     def _on_item_clicked(self, item: QListWidgetItem) -> None:
-        """Emit the stored expression and kind for calculator restoration."""
-        expression = item.data(Qt.ItemDataRole.UserRole)
+        """Emit the action and stored input needed to replay it."""
+        action = item.data(Qt.ItemDataRole.UserRole)
         kind = item.data(Qt.ItemDataRole.UserRole + 1)
-        if expression is not None and kind is not None:
-            self.entry_selected.emit(expression, kind)
+        expression = item.data(Qt.ItemDataRole.UserRole + 2)
+        context = item.data(Qt.ItemDataRole.UserRole + 3)
+        if action is not None and kind is not None and expression is not None:
+            self.entry_selected.emit(action, kind, expression, context or "{}")
 
 
 class CalculusPage(QWidget):
@@ -891,6 +909,17 @@ class CalculusPage(QWidget):
         self.integration_edit.hide()
         input_row.addWidget(self.differentiation_edit, 1)
         input_row.addWidget(self.integration_edit, 1)
+        self.order_control = QWidget()
+        order_layout = QHBoxLayout(self.order_control)
+        order_layout.setContentsMargins(0, 0, 0, 0)
+        order_layout.setSpacing(6)
+        order_layout.addWidget(self._label("ORDER (DEFAULT 1)"))
+        self.order_edit = _create_input("1")
+        self.order_edit.setText("1")
+        self.order_edit.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.order_edit.setFixedWidth(64)
+        order_layout.addWidget(self.order_edit)
+        input_row.addWidget(self.order_control)
         self.operation_button = QPushButton("Differentiate")
         self.operation_button.setObjectName("primaryButton")
         self.operation_button.setFixedWidth(140)
@@ -964,6 +993,7 @@ class CalculusPage(QWidget):
         result_layout.addWidget(result_title)
         self.result_label = QLabel("")
         self.result_label.setObjectName("workspaceResult")
+        self.result_label.setTextFormat(Qt.TextFormat.PlainText)
         self.result_label.setWordWrap(True)
         result_layout.addWidget(self.result_label)
         self.error_label = QLabel("")
@@ -993,6 +1023,9 @@ class CalculusPage(QWidget):
     def _update_bound_visibility(self, _checked: bool = False) -> None:
         self.bounds_widget.setVisible(
             self.integration_button.isChecked() and self.definite_button.isChecked()
+        )
+        self.order_control.setVisible(
+            self.is_differentiation or not self.is_definite_integral
         )
 
     def _update_mode(self) -> None:

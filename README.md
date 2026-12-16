@@ -50,10 +50,15 @@ solutions when found.
 The plotter includes linear, quadratic, cubic, sine, cosine, exponential, and
 natural-logarithm functions, plus custom expressions using arithmetic and
 `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `ln`, `log`, `sqrt`, `exp`, and
-`abs`. Calculus supports differentiation, indefinite integration, and definite
-integration with numeric or symbolic bounds. Calculation results and errors
-are stored locally in
-`~/.ee202_scientific_calculator/history.sqlite3`.
+`abs`. Calculus supports n-th differentiation, repeated indefinite integration,
+and definite integration with numeric or symbolic bounds. The calculus order
+defaults to one; enter a different order when needed. Results use compact
+mathematical notation with `^` for powers and `·` for multiplication.
+Calculation results and errors
+are stored locally in `~/.ee202_scientific_calculator/history.sqlite3`, along
+with the action and inputs needed to replay calculator, solver, plotter, and
+calculus work. Plot changes are saved after three seconds without further
+plotter updates. Click a history entry to reopen its workspace and rerun it.
 
 ## Project layout
 

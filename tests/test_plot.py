@@ -113,6 +113,13 @@ class GraphPlotterTests(unittest.TestCase):
         x_values, y_values = plotter.axes.lines[0].get_data()
         np.testing.assert_allclose(y_values, 2 * np.pi + 3 * x_values)
 
+    def test_custom_graph_accepts_implicit_product_before_function_call(self) -> None:
+        plotter = GraphPlotter()
+        plotter.plot("Sine", -2, 2, custom_expression="sin(xcos(x))")
+
+        x_values, y_values = plotter.axes.lines[0].get_data()
+        np.testing.assert_allclose(y_values, np.sin(x_values * np.cos(x_values)))
+
     def test_plots_a_predefined_function_on_a_text_interval(self) -> None:
         plotter = GraphPlotter()
 

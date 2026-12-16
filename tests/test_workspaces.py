@@ -1,3 +1,4 @@
+import json
 import os
 import unittest
 from pathlib import Path
@@ -7,7 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from matplotlib.backend_bases import MouseButton, MouseEvent
 from matplotlib.figure import Figure
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
@@ -121,12 +122,17 @@ class WorkspaceWidgetTests(unittest.TestCase):
         self.assertLessEqual(card_gap, page.dashboard_layout.spacing() + 4)
         self.assertLessEqual(page.recent_card.geometry().bottom(), page.height() - 22)
 
-        selected_entries: list[tuple[str, str]] = []
+        selected_entries: list[tuple[str, str, str, str]] = []
         page.entry_selected.connect(
-            lambda expression, kind: selected_entries.append((expression, kind))
+            lambda action, kind, expression, context: selected_entries.append(
+                (action, kind, expression, context)
+            )
         )
         page.recent_list.itemClicked.emit(page.recent_list.item(0))
-        self.assertEqual(selected_entries, [("3*34", "Calculation")])
+        self.assertEqual(
+            selected_entries,
+            [("Expression evaluation", "Calculation", "3*34", "{}")],
+        )
         page.resize(960, 710)
         self.application.processEvents()
         self.assertGreater(
@@ -217,6 +223,9 @@ class WorkspaceWidgetTests(unittest.TestCase):
         self.assertEqual(page.result_card.layout().spacing(), 8)
         self.assertEqual(page.result_card.height(), 160)
         self.assertTrue(page.bounds_widget.isHidden())
+        self.assertIsInstance(page.order_edit, QLineEdit)
+        self.assertEqual(page.order_edit.text(), "1")
+        self.assertFalse(page.order_control.isHidden())
 
         page.integration_button.click()
         self.assertFalse(page.is_differentiation)
@@ -228,8 +237,10 @@ class WorkspaceWidgetTests(unittest.TestCase):
 
         page.definite_button.click()
         self.assertFalse(page.bounds_widget.isHidden())
+        self.assertTrue(page.order_control.isHidden())
         page.indefinite_button.click()
         self.assertTrue(page.bounds_widget.isHidden())
+        self.assertFalse(page.order_control.isHidden())
 
         page.differentiation_button.click()
         self.assertTrue(page.integration_controls.isHidden())
@@ -285,6 +296,86 @@ class WorkspaceWidgetTests(unittest.TestCase):
             self.assertEqual(page.status_label.text(), "MULTIPLE SOLUTIONS")
             self.assertIn("x = -4", page.result_label.text())
             self.assertIn("x = 4", page.result_label.text())
+        finally:
+            controller._application.aboutToQuit.disconnect(controller._history.close)
+            controller._history.close()
+            controller._window.close()
+
+    def test_controller_records_and_replays_solver_history(self) -> None:
+        history = HistoryManager(":memory:")
+        with patch("gui.calculator_controller.HistoryManager", return_value=history):
+            controller = CalculatorController()
+
+        try:
+            page = controller._solver_page
+            page.equation_fields[0].setText("x + y = 3")
+            page.equation_fields[1].setText("x - y = 1")
+            controller.on_solve_clicked()
+
+            entry = history.get_entries()[0]
+            self.assertEqual(entry[4], "System solver")
+            self.assertEqual(
+                json.loads(entry[5]), {"equations": ["x + y = 3", "x - y = 1"]}
+            )
+            previous_count = len(history.get_entries())
+            controller._history_page.entries_list.itemClicked.emit(
+                controller._history_page.entries_list.item(0)
+            )
+            self.assertIs(
+                controller._workspace_stack.currentWidget(), controller._solver_page
+            )
+            self.assertIn("x = 2", page.result_label.text())
+            self.assertEqual(len(history.get_entries()), previous_count)
+        finally:
+            controller._application.aboutToQuit.disconnect(controller._history.close)
+            controller._history.close()
+            controller._window.close()
+
+    def test_controller_applies_order_to_derivative_and_indefinite_integral(
+        self,
+    ) -> None:
+        history = HistoryManager(":memory:")
+        with patch("gui.calculator_controller.HistoryManager", return_value=history):
+            controller = CalculatorController()
+
+        try:
+            page = controller._calculus_page
+            page.differentiation_edit.setText("x^4")
+            page.order_edit.setText("2")
+            controller.on_calculus_clicked()
+            self.assertIn("12", page.result_label.text())
+            self.assertIn("x", page.result_label.text())
+            self.assertNotIn("**", page.result_label.text())
+            self.assertEqual(history.get_entries()[0][4], "Differentiation")
+            self.assertEqual(
+                json.loads(history.get_entries()[0][5]),
+                {
+                    "operation": "differentiate",
+                    "order": "2",
+                    "definite": False,
+                    "lower_bound": "",
+                    "upper_bound": "",
+                },
+            )
+
+            page.integration_button.click()
+            page.integration_edit.setText("1")
+            page.order_edit.setText("2")
+            controller.on_calculus_clicked()
+            self.assertIn("C₁", page.result_label.text())
+            self.assertIn("C₂", page.result_label.text())
+            entries_before_replay = len(history.get_entries())
+            history_item = controller._history_page.entries_list.item(0)
+            controller._history_page.entries_list.itemClicked.emit(history_item)
+            self.assertIs(
+                controller._workspace_stack.currentWidget(), controller._calculus_page
+            )
+            self.assertEqual(page.order_edit.text(), "2")
+            self.assertEqual(len(history.get_entries()), entries_before_replay)
+
+            page.order_edit.setText("invalid")
+            controller.on_calculus_clicked()
+            self.assertIn("integer from 1 to 10", page.error_label.text())
         finally:
             controller._application.aboutToQuit.disconnect(controller._history.close)
             controller._history.close()
@@ -427,13 +518,49 @@ class WorkspaceWidgetTests(unittest.TestCase):
         controller = object.__new__(CalculatorController)
         controller._plotter_page = page
         controller._plotter = plotter
+        controller._plot_history_timer = QTimer()
+        controller._pending_plot_error = None
+        controller._pending_plot_details = ""
         page.custom_edit.setText("x^2 + 1")
 
-        controller.on_plot_clicked()
+        controller.on_plot_clicked(record_history=False)
 
         self.assertEqual(page.function_combo.currentText(), "Custom")
         self.assertEqual(page.error_label.text(), "")
         self.assertIn("f(x) = x^2 + 1", plotter.axes.get_title())
+
+    def test_controller_debounces_and_replays_plot_history(self) -> None:
+        history = HistoryManager(":memory:")
+        with patch("gui.calculator_controller.HistoryManager", return_value=history):
+            controller = CalculatorController()
+
+        try:
+            page = controller._plotter_page
+            page.custom_edit.setText("x^2 + 1")
+            controller._plotter.axes.set_xlim(-1, 1)
+            controller._plotter.axes.set_ylim(0, 2)
+            self.assertTrue(controller._plot_history_timer.isActive())
+            self.assertEqual(controller._plot_history_timer.interval(), 3000)
+            controller._plot_history_timer.timeout.emit()
+
+            entry = history.get_entries()[0]
+            self.assertEqual(entry[4], "Plotting")
+            self.assertEqual(json.loads(entry[5])["custom_expression"], "x^2 + 1")
+            previous_count = len(history.get_entries())
+            controller._history_page.entries_list.itemClicked.emit(
+                controller._history_page.entries_list.item(0)
+            )
+            self.assertIs(
+                controller._workspace_stack.currentWidget(), controller._plotter_page
+            )
+            self.assertIn("f(x) = x^2 + 1", controller._plotter.axes.get_title())
+            self.assertEqual(controller._plotter.axes.get_xlim(), (-1, 1))
+            self.assertEqual(controller._plotter.axes.get_ylim(), (0, 2))
+            self.assertEqual(len(history.get_entries()), previous_count)
+        finally:
+            controller._application.aboutToQuit.disconnect(controller._history.close)
+            controller._history.close()
+            controller._window.close()
 
     def test_history_items_emit_the_stored_expression_and_kind(self) -> None:
         page = HistoryPage()
@@ -443,20 +570,28 @@ class WorkspaceWidgetTests(unittest.TestCase):
                 ("Error", "asin(2)", "Invalid input", "2026-12-06 10:01:00"),
             ]
         )
-        selected_entries: list[tuple[str, str]] = []
+        selected_entries: list[tuple[str, str, str, str]] = []
         page.entry_selected.connect(
-            lambda expression, kind: selected_entries.append((expression, kind))
+            lambda action, kind, expression, context: selected_entries.append(
+                (action, kind, expression, context)
+            )
         )
         item = page.entries_list.item(0)
 
         page.entries_list.itemClicked.emit(item)
 
-        self.assertEqual(item.data(Qt.ItemDataRole.UserRole), "3*34")
-        self.assertEqual(selected_entries, [("3*34", "Calculation")])
+        self.assertEqual(item.data(Qt.ItemDataRole.UserRole), "Expression evaluation")
+        self.assertEqual(
+            selected_entries,
+            [("Expression evaluation", "Calculation", "3*34", "{}")],
+        )
         error_item = page.entries_list.item(1)
         page.entries_list.itemClicked.emit(error_item)
-        self.assertEqual(error_item.data(Qt.ItemDataRole.UserRole), "asin(2)")
-        self.assertEqual(selected_entries[-1], ("asin(2)", "Error"))
+        self.assertEqual(error_item.data(Qt.ItemDataRole.UserRole + 2), "asin(2)")
+        self.assertEqual(
+            selected_entries[-1],
+            ("Expression evaluation", "Error", "asin(2)", "{}"),
+        )
 
 
 if __name__ == "__main__":

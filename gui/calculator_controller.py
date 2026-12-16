@@ -1,15 +1,17 @@
 """Connect the calculator interface to parsing and mathematical evaluation."""
 
+import json
 import math
 import re
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QEvent, QObject, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import (
     QApplication,
     QButtonGroup,
+    QComboBox,
     QFileDialog,
     QMainWindow,
     QMessageBox,
@@ -87,6 +89,11 @@ class CalculatorController:
 
         self._build_workspace_shell()
         self.init_ui()
+        self._plot_history_timer = QTimer(self._window)
+        self._plot_history_timer.setSingleShot(True)
+        self._plot_history_timer.setInterval(3000)
+        self._pending_plot_error: str | None = None
+        self._pending_plot_details = ""
         self._connect_signals()
         self._application.aboutToQuit.connect(self._history.close)
         stylesheet_path = (
@@ -189,6 +196,7 @@ class CalculatorController:
             )
         self._solver_page.solve_requested.connect(self.on_solve_clicked)
         self._plotter_page.plot_requested.connect(self.on_plot_clicked)
+        self._plot_history_timer.timeout.connect(self._save_pending_plot_history)
         self._plotter_page.export_requested.connect(self.on_export_clicked)
         self._plotter_page.reset_view_requested.connect(self.on_reset_plot_view)
         self._calculus_page.operation_requested.connect(self.on_calculus_clicked)
@@ -256,12 +264,25 @@ class CalculatorController:
         self._history_page.refresh(entries)
         self._home_page.refresh_recent(entries)
 
-    def on_solve_clicked(self) -> None:
+    def on_solve_clicked(self, *, record_history: bool = True) -> None:
         """Solve the entered linear or nonlinear equation system."""
+        page = self._solver_page
+        equations = [field.text().strip() for field in page.equation_fields]
+        expression = "\n".join(equations)
+        context = {"equations": equations}
         try:
-            solutions = SystemSolver.solve_equations(self._solver_page.read_equations())
+            solutions = SystemSolver.solve_equations(page.read_equations())
         except (ArithmeticError, TypeError, ValueError) as error:
-            self._show_workspace_error(self._solver_page, error)
+            message = self._error_handler.message_for(error)
+            self._show_workspace_error(page, error)
+            if record_history:
+                self._history.add_error(
+                    expression,
+                    message,
+                    action="System solver",
+                    context=context,
+                )
+                self._refresh_history_views()
             return
 
         result = "\n".join(
@@ -269,10 +290,24 @@ class CalculatorController:
             + ", ".join(f"{name} = {value}" for name, value in solution.items())
             for index, solution in enumerate(solutions, start=1)
         )
-        self._solver_page.show_result(result, multiple=len(solutions) > 1)
+        page.show_result(result, multiple=len(solutions) > 1)
+        if record_history:
+            self._history.add_calculation(
+                expression,
+                result,
+                action="System solver",
+                context=context,
+            )
+            self._refresh_history_views()
 
-    def on_plot_clicked(self, *_args: object) -> None:
+    def on_plot_clicked(self, *_args: object, record_history: bool = True) -> None:
         """Plot the selected predefined or custom function with current styling."""
+        if record_history:
+            self._plot_history_timer.start()
+        else:
+            self._plot_history_timer.stop()
+        self._pending_plot_error = None
+        self._pending_plot_details = ""
         function_name = self._plotter_page.function_combo.currentText()
         custom_expression = self._plotter_page.custom_edit.text()
         if (
@@ -282,9 +317,10 @@ class CalculatorController:
         ):
             custom_expression = ""
         elif not custom_expression.strip():
-            self._show_workspace_error(
-                self._plotter_page, ValueError("Enter or select a function.")
-            )
+            error = ValueError("Enter or select a function.")
+            self._pending_plot_error = self._error_handler.message_for(error)
+            self._pending_plot_details = self._pending_plot_error
+            self._show_workspace_error(self._plotter_page, error)
             return
 
         try:
@@ -298,11 +334,45 @@ class CalculatorController:
                 color=self._plotter_page.color_combo.currentData(),
             )
         except (ArithmeticError, TypeError, ValueError) as error:
+            self._pending_plot_error = self._error_handler.message_for(error)
+            self._pending_plot_details = self._pending_plot_error
             self._show_workspace_error(self._plotter_page, error)
             return
 
         self._plotter_page.error_label.clear()
         self._plotter_page.canvas.draw()
+        self._pending_plot_details = self._plotter.axes.get_title()
+
+    def _save_pending_plot_history(self) -> None:
+        page = self._plotter_page
+        function_name = page.function_combo.currentText()
+        expression = page.custom_edit.text()
+        context = {
+            "function_name": function_name,
+            "custom_expression": expression,
+            "start": page.start_edit.text(),
+            "end": page.end_edit.text(),
+            "line_style": page.line_style_combo.currentData(),
+            "marker": page.marker_combo.currentData(),
+            "color": page.color_combo.currentData(),
+            "x_limits": list(self._plotter.axes.get_xlim()),
+            "y_limits": list(self._plotter.axes.get_ylim()),
+        }
+        if self._pending_plot_error is not None:
+            self._history.add_error(
+                expression,
+                self._pending_plot_error,
+                action="Plotting",
+                context=context,
+            )
+        else:
+            self._history.add_calculation(
+                expression,
+                self._pending_plot_details,
+                action="Plotting",
+                context=context,
+            )
+        self._refresh_history_views()
 
     def on_reset_plot_view(self) -> None:
         """Restore the plot's default, origin-centered view."""
@@ -329,7 +399,7 @@ class CalculatorController:
         self._plotter_page.error_label.clear()
         QMessageBox.information(self._window, "Graph saved", f"Graph saved to:\n{path}")
 
-    def on_calculus_clicked(self) -> None:
+    def on_calculus_clicked(self, *, record_history: bool = True) -> None:
         """Run the selected calculus operation and show its symbolic result."""
         page = self._calculus_page
         expression = page.expression_edit.text()
@@ -338,22 +408,67 @@ class CalculatorController:
             if page.is_differentiation
             else CalculusOperation.INTEGRAL
         )
+        action = "Differentiation" if page.is_differentiation else "Integration"
+        is_definite = not page.is_differentiation and page.is_definite_integral
+        order_text = page.order_edit.text() if not is_definite else "1"
+        context = {
+            "operation": (
+                "differentiate"
+                if page.is_differentiation
+                else "integrate_definite"
+                if is_definite
+                else "integrate_indefinite"
+            ),
+            "order": order_text,
+            "definite": is_definite,
+            "lower_bound": page.lower_edit.text(),
+            "upper_bound": page.upper_edit.text(),
+        }
         try:
+            order = self._error_handler.validate_calculus_order(order_text)
+            parsed_expression = self._error_handler.parse_symbolic(
+                expression,
+                symbols={"x": self._calculus_engine.variable},
+            )
             if operation == CalculusOperation.DERIVATIVE:
-                result = self._calculus_engine.differentiate(expression)
+                result = self._calculus_engine.differentiate(parsed_expression, order)
             elif not page.is_definite_integral:
-                result = self._calculus_engine.integrate_indefinite(expression)
+                result = self._calculus_engine.integrate_indefinite(
+                    parsed_expression, order
+                )
             else:
+                lower_bound = self._error_handler.parse_symbolic(
+                    page.lower_edit.text(), allow_symbols=True
+                )
+                upper_bound = self._error_handler.parse_symbolic(
+                    page.upper_edit.text(), allow_symbols=True
+                )
                 result = self._calculus_engine.integrate_definite(
-                    expression,
-                    page.lower_edit.text(),
-                    page.upper_edit.text(),
+                    parsed_expression,
+                    lower_bound,
+                    upper_bound,
                 )
         except (ArithmeticError, TypeError, ValueError) as error:
             self._show_workspace_error(page, error)
+            if record_history:
+                self._history.add_error(
+                    expression,
+                    self._error_handler.message_for(error),
+                    action=action,
+                    context=context,
+                )
+                self._refresh_history_views()
             return
 
         page.show_result(result)
+        if record_history:
+            self._history.add_calculation(
+                expression,
+                result,
+                action=action,
+                context=context,
+            )
+            self._refresh_history_views()
 
     def _show_workspace_error(
         self,
@@ -363,16 +478,135 @@ class CalculatorController:
         """Route workspace failures through the shared error-message handler."""
         page.show_error(self._error_handler.message_for(error))
 
-    def on_history_entry_selected(self, expression: str, kind: str) -> None:
-        """Restore a history entry to the calculator and recalculate successes."""
+    def on_history_entry_selected(
+        self,
+        action: str,
+        kind: str,
+        expression: str | None = None,
+        context_json: str = "{}",
+    ) -> None:
+        """Restore the saved inputs and rerun the selected action."""
+        if expression is None:
+            expression = action
+            action = "Expression evaluation"
+        try:
+            context = json.loads(context_json)
+        except json.JSONDecodeError as error:
+            raise ValueError("The saved history action is invalid.") from error
+        if not isinstance(context, dict):
+            raise ValueError("The saved history action is invalid.")
+
+        if action == "System solver":
+            equations = context.get("equations", expression.splitlines())
+            if not isinstance(equations, list) or not all(
+                isinstance(equation, str) for equation in equations
+            ):
+                raise ValueError("The saved system of equations is invalid.")
+            self._show_workspace("System Solver")
+            page = self._solver_page
+            while len(page.equation_fields) < len(equations):
+                page.add_equation()
+            while len(page.equation_fields) > len(equations):
+                page.remove_equation()
+            for field, equation in zip(page.equation_fields, equations, strict=True):
+                field.setText(equation)
+            self.on_solve_clicked(record_history=False)
+            return
+
+        if action == "Plotting":
+            self._show_workspace("Function Plotter")
+            page = self._plotter_page
+            controls = (
+                page.function_combo,
+                page.custom_edit,
+                page.start_edit,
+                page.end_edit,
+                page.line_style_combo,
+                page.marker_combo,
+                page.color_combo,
+            )
+            previous_signals = [control.blockSignals(True) for control in controls]
+            try:
+                function_name = context.get("function_name", "Custom")
+                if not isinstance(function_name, str):
+                    function_name = "Custom"
+                if page.function_combo.findText(function_name) < 0:
+                    function_name = "Custom"
+                page.function_combo.setCurrentText(function_name)
+                page.custom_edit.setText(
+                    str(context.get("custom_expression", expression))
+                )
+                page.start_edit.setText(str(context.get("start", "-10")))
+                page.end_edit.setText(str(context.get("end", "10")))
+                self._set_combo_data(page.line_style_combo, context.get("line_style"))
+                self._set_combo_data(page.marker_combo, context.get("marker"))
+                self._set_combo_data(page.color_combo, context.get("color"))
+            finally:
+                for control, was_blocked in zip(
+                    controls, previous_signals, strict=True
+                ):
+                    control.blockSignals(was_blocked)
+            self.on_plot_clicked(record_history=False)
+            for key, set_limits in (
+                ("x_limits", self._plotter.axes.set_xlim),
+                ("y_limits", self._plotter.axes.set_ylim),
+            ):
+                limits = context.get(key)
+                if (
+                    isinstance(limits, list)
+                    and len(limits) == 2
+                    and all(
+                        isinstance(limit, (int, float)) and math.isfinite(limit)
+                        for limit in limits
+                    )
+                    and limits[0] < limits[1]
+                ):
+                    set_limits(*limits)
+            page.canvas.draw_idle()
+            return
+
+        if action in {"Differentiation", "Integration"}:
+            self._show_workspace("Calculus")
+            page = self._calculus_page
+            operation = context.get("operation")
+            if action == "Differentiation" or operation == "differentiate":
+                page.differentiation_button.setChecked(True)
+                page.differentiation_edit.setText(expression)
+            else:
+                page.integration_button.setChecked(True)
+                page.integration_edit.setText(expression)
+                (
+                    page.definite_button
+                    if context.get("definite", operation == "integrate_definite")
+                    else page.indefinite_button
+                ).setChecked(True)
+                page.lower_edit.setText(str(context.get("lower_bound", "")))
+                page.upper_edit.setText(str(context.get("upper_bound", "")))
+            order = context.get("order", "1")
+            page.order_edit.setText(str(order))
+            self.on_calculus_clicked(record_history=False)
+            return
+
         self._show_workspace("Calculator")
         self._ui.expressionInput.setText(expression)
         self._ui.expressionInput.setCursorPosition(len(expression))
-        if kind == "Calculation":
-            self._calculate_expression(record_history=False)
-        else:
-            self._set_result_text("0")
+        angle_mode = context.get("angle_mode", AngleMode.DEGREE.value)
+        mode = (
+            AngleMode.RADIAN
+            if angle_mode == AngleMode.RADIAN.value
+            else AngleMode.DEGREE
+        )
+        self._calc_engine.set_angle_mode(mode)
+        self._ui.radiansButton.setChecked(mode == AngleMode.RADIAN)
+        self._ui.degreesButton.setChecked(mode == AngleMode.DEGREE)
+        self._calculate_expression(record_history=False)
         self._ui.expressionInput.setFocus()
+
+    @staticmethod
+    def _set_combo_data(combo: QComboBox, value: object) -> None:
+        index = combo.findData(value)
+        if index >= 0:
+            combo.setCurrentIndex(index)
 
     def on_token_button_clicked(self, token: str) -> None:
         """Insert keypad input at the cursor or apply a scientific shortcut."""
@@ -442,6 +676,7 @@ class CalculatorController:
     def _calculate_expression(self, *, record_history: bool) -> None:
         """Evaluate input and optionally add the attempt to the saved history."""
         expression = self._ui.expressionInput.text()
+        context = {"angle_mode": self._calc_engine.angle_mode.value}
         self._parser.set_expression_text(expression)
         tokens = self._parser.token_list
         if not self._error_handler.validate_syntax(tokens):
@@ -453,7 +688,12 @@ class CalculatorController:
             message = self._error_handler.message_for(error)
             self._show_error(message)
             if record_history:
-                self._history.add_error(expression, message)
+                self._history.add_error(
+                    expression,
+                    message,
+                    action="Expression evaluation",
+                    context=context,
+                )
                 self._refresh_history_views()
             return
 
@@ -465,14 +705,24 @@ class CalculatorController:
             message = self._error_handler.message_for(error)
             self._show_error(message)
             if record_history:
-                self._history.add_error(expression, message)
+                self._history.add_error(
+                    expression,
+                    message,
+                    action="Expression evaluation",
+                    context=context,
+                )
                 self._refresh_history_views()
             return
 
         result_text = self._format_result(result)
         self._set_result_text(result_text)
         if record_history:
-            self._history.add_calculation(expression, result_text)
+            self._history.add_calculation(
+                expression,
+                result_text,
+                action="Expression evaluation",
+                context=context,
+            )
             self._refresh_history_views()
 
     def on_toggle_sign_clicked(self) -> None:

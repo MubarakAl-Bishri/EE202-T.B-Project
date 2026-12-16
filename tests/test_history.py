@@ -1,3 +1,4 @@
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -37,6 +38,53 @@ class HistoryManagerTests(unittest.TestCase):
                 self.assertEqual(reopened_history.get_entries()[0][1:3], ("2 * 3", "6"))
             finally:
                 reopened_history.close()
+
+    def test_action_and_replay_context_are_saved(self) -> None:
+        history = HistoryManager(":memory:")
+        try:
+            history.add_calculation(
+                "x^4",
+                "12*x^2",
+                action="Differentiation",
+                context={"operation": "differentiate", "order": 2},
+            )
+
+            entry = history.get_entries()[0]
+
+            self.assertEqual(entry[4], "Differentiation")
+            self.assertEqual(entry[5], '{"operation": "differentiate", "order": 2}')
+        finally:
+            history.close()
+
+    def test_migrates_existing_history_tables(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "history.sqlite3"
+            connection = sqlite3.connect(database_path)
+            connection.execute(
+                """
+                CREATE TABLE history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    kind TEXT NOT NULL,
+                    expression TEXT NOT NULL,
+                    details TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            connection.execute(
+                "INSERT INTO history (kind, expression, details) VALUES (?, ?, ?)",
+                ("Calculation", "2 + 2", "4"),
+            )
+            connection.commit()
+            connection.close()
+
+            history = HistoryManager(database_path)
+            try:
+                entry = history.get_entries()[0]
+                self.assertEqual(entry[4], "Expression evaluation")
+                self.assertEqual(entry[5], "{}")
+            finally:
+                history.close()
 
 
 if __name__ == "__main__":

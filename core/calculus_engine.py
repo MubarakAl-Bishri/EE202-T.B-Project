@@ -1,35 +1,49 @@
-"""Differentiate and integrate user-entered expressions safely with SymPy."""
+"""Differentiate and integrate parsed expressions with SymPy."""
 
 import sympy
-
-from core.error_handler import ErrorHandler
 
 
 class CalculusEngine:
     """Apply symbolic calculus operations to supported expressions."""
 
-    _x = sympy.Symbol("x")
+    _SUBSCRIPT_DIGITS = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
+    variable = sympy.Symbol("x")
 
-    def _parse(self, expression: str) -> sympy.Expr:
-        return ErrorHandler.parse_symbolic(expression, symbols={"x": self._x})
+    def differentiate(self, expression: sympy.Expr, order: int = 1) -> str:
+        """Return the simplified derivative of a parsed expression."""
+        result = sympy.simplify(sympy.diff(expression, self.variable, order))
+        return self._format_expression(result)
 
-    def differentiate(self, expression: str) -> str:
-        """Return the simplified first derivative with respect to x."""
-        parsed = self._parse(expression)
-        return str(sympy.simplify(sympy.diff(parsed, self._x)))
+    def integrate_indefinite(self, expression: sympy.Expr, order: int = 1) -> str:
+        """Return the requested repeated indefinite integral of a parsed expression."""
+        integral = expression
+        for _ in range(order):
+            integral = sympy.integrate(integral, self.variable)
+        integral = sympy.simplify(integral)
+        if order == 1:
+            return f"{self._format_expression(integral)} + C"
 
-    def integrate_indefinite(self, expression: str) -> str:
-        """Return the simplified indefinite integral, including its constant."""
-        parsed = self._parse(expression)
-        integral = sympy.integrate(parsed, self._x)
-        return f"{sympy.simplify(integral)} + C"
+        integration_constants = []
+        for index in range(1, order + 1):
+            power = order - index
+            constant = sympy.Symbol(f"C{str(index).translate(self._SUBSCRIPT_DIGITS)}")
+            integration_constants.append(
+                constant * self.variable**power / sympy.factorial(power)
+            )
+        result = sympy.simplify(integral + sum(integration_constants))
+        return self._format_expression(result)
 
     def integrate_definite(
-        self, expression: str, lower_bound: str, upper_bound: str
+        self,
+        expression: sympy.Expr,
+        lower_bound: sympy.Expr,
+        upper_bound: sympy.Expr,
     ) -> str:
-        """Return the definite integral for numeric or symbolic bounds."""
-        parsed = self._parse(expression)
-        lower = ErrorHandler.parse_symbolic(lower_bound, allow_symbols=True)
-        upper = ErrorHandler.parse_symbolic(upper_bound, allow_symbols=True)
-        result = sympy.integrate(parsed, (self._x, lower, upper))
-        return str(sympy.simplify(result))
+        """Return the definite integral of a parsed expression and bounds."""
+        result = sympy.integrate(expression, (self.variable, lower_bound, upper_bound))
+        return self._format_expression(sympy.simplify(result))
+
+    @staticmethod
+    def _format_expression(expression: sympy.Expr) -> str:
+        """Render SymPy's compact form with mathematical operators."""
+        return str(expression).replace("**", "^").replace("*", "·")

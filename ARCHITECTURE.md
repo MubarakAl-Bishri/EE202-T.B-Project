@@ -48,12 +48,15 @@ expression.
   the visible canvas, resamples on view changes, and applies line
   styles/markers/colors. The plotter workspace provides direct mouse-drag pan,
   wheel zoom, and an origin-centered reset view.
-- `core/calculus_engine.py` uses the shared expression parser and owns SymPy
-  differentiation and integration logic. `CalculusPage` collects an operation,
-  expression, and optional definite-integral bounds.
-- `core/history_manager.py` (`HistoryManager`) stores calculator results and
-  errors in SQLite under the user's home directory. `HistoryPage` displays the
-  saved entries.
+- `CalculatorController` validates and parses calculus inputs before passing
+  SymPy expressions to `core/calculus_engine.py`, which owns differentiation
+  and integration logic. `CalculusPage` collects an operation, expression,
+  order, and optional definite-integral bounds.
+- `core/history_manager.py` (`HistoryManager`) stores calculator, solver,
+  plotting, and calculus results and errors in SQLite under the user's home
+  directory, with action labels and replay context. Plot updates are debounced
+  for three seconds. `HistoryPage` displays saved actions and replays them in
+  their original workspace when selected.
 
 The controller passes page input to these services and displays their results
 or shared user-facing errors. Custom expressions are restricted to arithmetic,

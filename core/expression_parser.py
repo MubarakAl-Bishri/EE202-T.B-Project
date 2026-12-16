@@ -193,37 +193,64 @@ class ExpressionParser:
         except tokenize.TokenError:
             return normalized
 
+        expanded_tokens: list[tuple[int, str]] = []
+        supported_functions = function_names()
+        for index, token in enumerate(tokens):
+            if (
+                token.type == tokenize.NAME
+                and index + 1 < len(tokens)
+                and tokens[index + 1].string == "("
+                and resolve_function(token.string) is None
+            ):
+                suffix = next(
+                    (
+                        name
+                        for name in supported_functions
+                        if len(token.string) > len(name) and token.string.endswith(name)
+                    ),
+                    None,
+                )
+                if suffix is not None:
+                    prefix = token.string[: -len(suffix)]
+                    expanded_tokens.extend(
+                        (
+                            (tokenize.NAME, prefix),
+                            (tokenize.OP, "*"),
+                            (tokenize.NAME, suffix),
+                        )
+                    )
+                    continue
+            expanded_tokens.append((token.type, token.string))
+
         normalized_tokens: list[tuple[int, str]] = []
-        previous: tokenize.TokenInfo | None = None
-        for token in tokens:
+        previous: tuple[int, str] | None = None
+        for token_type, token_string in expanded_tokens:
             if previous is not None:
                 previous_ends_operand = (
-                    previous.type
+                    previous[0]
                     in {
                         tokenize.NAME,
                         tokenize.NUMBER,
                     }
-                    or previous.string == ")"
+                    or previous[1] == ")"
                 )
                 current_starts_operand = (
-                    token.type
+                    token_type
                     in {
                         tokenize.NAME,
                         tokenize.NUMBER,
                     }
-                    or token.string == "("
+                    or token_string == "("
                 )
-                is_function_call = (
-                    previous.type == tokenize.NAME and token.string == "("
-                )
+                is_function_call = previous[0] == tokenize.NAME and token_string == "("
                 if (
                     previous_ends_operand
                     and current_starts_operand
                     and not is_function_call
                 ):
                     normalized_tokens.append((tokenize.OP, "*"))
-            normalized_tokens.append((token.type, token.string))
-            previous = token
+            normalized_tokens.append((token_type, token_string))
+            previous = (token_type, token_string)
 
         return tokenize.untokenize(normalized_tokens)
 

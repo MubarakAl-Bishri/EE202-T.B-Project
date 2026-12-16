@@ -14,6 +14,19 @@ from core.function_catalog import function_names
 class ErrorHandler:
     """Centralize expression validation, evaluation helpers, and error messages."""
 
+    MAX_CALCULUS_ORDER = 10
+
+    @classmethod
+    def validate_calculus_order(cls, order: int | str) -> int:
+        """Validate and return a supported derivative or repeated-integral order."""
+        if isinstance(order, str) and re.fullmatch(r"\d+", order.strip()):
+            order = int(order.strip())
+        if type(order) is not int or not 1 <= order <= cls.MAX_CALCULUS_ORDER:
+            raise ValueError(
+                f"Order must be an integer from 1 to {cls.MAX_CALCULUS_ORDER}."
+            )
+        return order
+
     @staticmethod
     def validate_syntax(tokens: list[str]) -> bool:
         """
