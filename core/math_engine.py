@@ -383,6 +383,8 @@ class MathEngine:
         elif op == "/":
             # Raise explicitly so the UI can report a consistent divide-by-zero error.
             if b == 0:
+                if a == 0:
+                    raise ValueError("0 divided by 0 is indeterminate.")
                 raise ZeroDivisionError("Cannot divide by zero.")
             return a / b
 

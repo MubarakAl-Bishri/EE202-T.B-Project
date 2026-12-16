@@ -51,6 +51,18 @@ class CalculatorInputTests(unittest.TestCase):
         with self.assertRaises(ZeroDivisionError):
             MathEngine().evaluate(parser.token_list)
 
+    def test_zero_divided_by_zero_is_indeterminate(self) -> None:
+        parser = ExpressionParser()
+        parser.set_expression_text("0 / 0")
+
+        with self.assertRaisesRegex(ValueError, "indeterminate"):
+            MathEngine().evaluate(parser.token_list)
+
+        error = ValueError("0 divided by 0 is indeterminate.")
+        error_type, message = ErrorHandler().translate_exception(error)
+        self.assertEqual(error_type.value, "UNDEFINED_0_0")
+        self.assertEqual(message, "0 divided by 0 is indeterminate.")
+
     def test_scientific_shortcuts_apply_to_the_complete_final_operand(self) -> None:
         parser = ExpressionParser()
         parser.set_expression_text("2 + sin(30)")

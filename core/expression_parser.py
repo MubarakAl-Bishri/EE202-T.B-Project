@@ -147,7 +147,11 @@ class ExpressionParser:
                 operation = cls._BINARY_OPERATORS.get(type(node.op))
                 if operation is None:
                     raise ValueError("This operator is not supported.")
-                return operation(parse_node(node.left), parse_node(node.right))
+                left = parse_node(node.left)
+                right = parse_node(node.right)
+                if isinstance(node.op, ast.Div) and left == 0 and right == 0:
+                    raise ValueError("0 divided by 0 is indeterminate.")
+                return operation(left, right)
             if isinstance(node, ast.UnaryOp):
                 operation = cls._UNARY_OPERATORS.get(type(node.op))
                 if operation is None:

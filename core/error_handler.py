@@ -189,7 +189,12 @@ class ErrorHandler:
         elif isinstance(e, ValueError):
             # ValueError messages identify whether the issue is syntax, domain, or input.
             detail = str(e).lower()
-            if (
+            if "0 divided by 0" in detail or "indeterminate" in detail:
+                error = (
+                    ErrorType.UNDEFINED_0_0,
+                    "0 divided by 0 is indeterminate.",
+                )
+            elif (
                 "empty expression" in detail
                 or "empty mathematical expression" in detail
             ):
@@ -239,6 +244,8 @@ class ErrorHandler:
         if isinstance(error, ValueError):
             detail = str(error).strip()
             normalized = detail.lower()
+            if "0 divided by 0" in normalized or "indeterminate" in normalized:
+                return "0 divided by 0 is indeterminate."
             if normalized in {
                 "empty expression",
                 "cannot evaluate an empty expression.",

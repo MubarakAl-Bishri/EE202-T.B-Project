@@ -21,6 +21,7 @@ class ErrorType(Enum):
     """Categories used to classify calculator input and evaluation errors."""
 
     DIV_ZERO = "DIV_ZERO"
+    UNDEFINED_0_0 = "UNDEFINED_0_0"
     DOMAIN_ERROR = "DOMAIN_ERROR"
     SYNTAX_ERROR = "SYNTAX_ERROR"
     EMPTY_INPUT = "EMPTY_INPUT"

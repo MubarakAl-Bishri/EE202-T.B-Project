@@ -36,6 +36,10 @@ class CalculusEngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.engine.integrate_definite("x", "0", "not a bound")
 
+    def test_rejects_zero_divided_by_zero_in_symbolic_expressions(self) -> None:
+        with self.assertRaisesRegex(ValueError, "indeterminate"):
+            self.engine.differentiate("0/0")
+
 
 if __name__ == "__main__":
     unittest.main()
