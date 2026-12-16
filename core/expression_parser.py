@@ -1,12 +1,39 @@
-"""Tokenize and edit calculator expressions before mathematical evaluation."""
+"""Parse mathematical expressions and edit calculator input."""
 
+import ast
+import io
+import math
+import operator
 import re
+import tokenize
+from collections.abc import Callable
+from typing import ClassVar
 
-from core.enums import MathFunction
+import numpy as np
+import sympy
+
+from core.function_catalog import (
+    canonicalize_function_calls,
+    function_names,
+    resolve_function,
+)
 
 
 class ExpressionParser:
-    """Store keypad input as tokens for display and mathematical evaluation."""
+    """Parse safe expressions and store keypad input as calculator tokens."""
+
+    _BINARY_OPERATORS: ClassVar[dict[type[ast.operator], Callable]] = {
+        ast.Add: operator.add,
+        ast.Sub: operator.sub,
+        ast.Mult: operator.mul,
+        ast.Div: operator.truediv,
+        ast.Pow: operator.pow,
+        ast.Mod: operator.mod,
+    }
+    _UNARY_OPERATORS: ClassVar[dict[type[ast.unaryop], Callable]] = {
+        ast.UAdd: operator.pos,
+        ast.USub: operator.neg,
+    }
 
     def __init__(self) -> None:
         self._tokens: list[str] = []
@@ -15,9 +42,7 @@ class ExpressionParser:
         """Convert editable calculator text into the evaluator's token format."""
         text = text.replace("\N{MULTIPLICATION SIGN}", "*")
         text = text.replace("\N{DIVISION SIGN}", "/").replace("\N{MINUS SIGN}", "-")
-        function_names = sorted(
-            (function.value for function in MathFunction), key=len, reverse=True
-        )
+        supported_functions = function_names()
         tokens: list[str] = []
         number_pattern = re.compile(r"(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
         position = 0
@@ -30,7 +55,7 @@ class ExpressionParser:
             function_token = next(
                 (
                     f"{name}("
-                    for name in function_names
+                    for name in supported_functions
                     if text.startswith(f"{name}(", position)
                 ),
                 None,
@@ -61,7 +86,8 @@ class ExpressionParser:
                 end = position + 1
                 while end < len(text) and text[end].isalpha():
                     end += 1
-                tokens.append(text[position:end])
+                name = text[position:end]
+                tokens.append("π" if name == "pi" else name)
                 position = end
                 continue
 
@@ -69,6 +95,159 @@ class ExpressionParser:
             position += 1
 
         self._tokens = tokens
+
+    @classmethod
+    def parse_symbolic(
+        cls,
+        expression: str,
+        *,
+        allow_symbols: bool = False,
+        symbols: dict[str, sympy.Symbol] | None = None,
+    ) -> sympy.Expr:
+        """Parse a restricted math expression into a SymPy expression."""
+        normalized = (
+            cls._normalize_expression(canonicalize_function_calls(expression))
+            .replace("^", "**")
+            .strip()
+        )
+        if not normalized or len(normalized) > 200:
+            raise ValueError("Enter a non-empty expression of at most 200 characters.")
+
+        try:
+            syntax_tree = ast.parse(normalized, mode="eval")
+        except SyntaxError as error:
+            raise ValueError("Enter a valid mathematical expression.") from error
+
+        known_symbols = symbols or {}
+
+        def parse_node(node: ast.AST) -> sympy.Expr:
+            if isinstance(node, ast.Expression):
+                return parse_node(node.body)
+            if isinstance(node, ast.Name):
+                if node.id == "pi" or node.id == "π":
+                    return sympy.pi
+                if node.id == "e":
+                    return sympy.E
+                if node.id in known_symbols:
+                    return known_symbols[node.id]
+                if (
+                    allow_symbols
+                    and node.id.isidentifier()
+                    and not node.id.startswith("_")
+                ):
+                    return sympy.Symbol(node.id)
+                raise ValueError(f"Unknown name '{node.id}'.")
+            if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+                if isinstance(node.value, float) and not math.isfinite(node.value):
+                    raise ValueError("Numeric values must be finite.")
+                if isinstance(node.value, float):
+                    return sympy.Rational(str(node.value))
+                return sympy.Integer(node.value)
+            if isinstance(node, ast.BinOp):
+                operation = cls._BINARY_OPERATORS.get(type(node.op))
+                if operation is None:
+                    raise ValueError("This operator is not supported.")
+                return operation(parse_node(node.left), parse_node(node.right))
+            if isinstance(node, ast.UnaryOp):
+                operation = cls._UNARY_OPERATORS.get(type(node.op))
+                if operation is None:
+                    raise ValueError("This unary operator is not supported.")
+                return operation(parse_node(node.operand))
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                function = resolve_function(node.func.id)
+                if function is None or len(node.args) != 1 or node.keywords:
+                    raise ValueError("Use a supported one-argument math function.")
+                return function.symbolic(parse_node(node.args[0]))
+            raise ValueError("Enter a valid mathematical expression.")
+
+        try:
+            return parse_node(syntax_tree)
+        except (RecursionError, TypeError) as error:
+            raise ValueError("The expression is too complex to process.") from error
+
+    @classmethod
+    def _normalize_expression(cls, expression: str) -> str:
+        """Normalize display symbols and implicit products before parsing."""
+        normalized = (
+            expression.replace("\N{MULTIPLICATION SIGN}", "*")
+            .replace("\N{DIVISION SIGN}", "/")
+            .replace("\N{MINUS SIGN}", "-")
+            .replace("π", "pi")
+        )
+        try:
+            tokens = [
+                token
+                for token in tokenize.generate_tokens(io.StringIO(normalized).readline)
+                if token.type
+                not in {
+                    tokenize.ENCODING,
+                    tokenize.ENDMARKER,
+                    tokenize.NEWLINE,
+                    tokenize.NL,
+                }
+            ]
+        except tokenize.TokenError:
+            return normalized
+
+        normalized_tokens: list[tuple[int, str]] = []
+        previous: tokenize.TokenInfo | None = None
+        for token in tokens:
+            if previous is not None:
+                previous_ends_operand = (
+                    previous.type
+                    in {
+                        tokenize.NAME,
+                        tokenize.NUMBER,
+                    }
+                    or previous.string == ")"
+                )
+                current_starts_operand = (
+                    token.type
+                    in {
+                        tokenize.NAME,
+                        tokenize.NUMBER,
+                    }
+                    or token.string == "("
+                )
+                is_function_call = (
+                    previous.type == tokenize.NAME and token.string == "("
+                )
+                if (
+                    previous_ends_operand
+                    and current_starts_operand
+                    and not is_function_call
+                ):
+                    normalized_tokens.append((tokenize.OP, "*"))
+            normalized_tokens.append((token.type, token.string))
+            previous = token
+
+        return tokenize.untokenize(normalized_tokens)
+
+    @classmethod
+    def compile_numpy(cls, expression: str) -> Callable[[np.ndarray], object]:
+        """Compile a supported expression for repeated NumPy evaluation."""
+        from core.error_handler import ErrorHandler
+
+        symbol = sympy.Symbol("x")
+        parsed = ErrorHandler.parse_symbolic(expression, symbols={"x": symbol})
+        return sympy.lambdify(symbol, parsed, modules="numpy")
+
+    @staticmethod
+    def evaluate_compiled(
+        function: Callable[[np.ndarray], object], x_values: np.ndarray
+    ) -> np.ndarray:
+        """Evaluate a compiled expression over NumPy x-values."""
+        try:
+            return np.asarray(function(x_values), dtype=float)
+        except (ArithmeticError, TypeError, ValueError, OverflowError) as error:
+            raise ValueError(
+                "The function cannot be evaluated for this interval."
+            ) from error
+
+    @classmethod
+    def evaluate_numpy(cls, expression: str, x_values: np.ndarray) -> np.ndarray:
+        """Evaluate a supported expression over NumPy x-values."""
+        return cls.evaluate_compiled(cls.compile_numpy(expression), x_values)
 
     def add_token(self, token: str) -> None:
         """Append keypad input and group adjacent digits into one number."""
@@ -134,7 +313,7 @@ class ExpressionParser:
 
     @staticmethod
     def _is_function_token(token: str) -> bool:
-        return token in {f"{function.value}(" for function in MathFunction}
+        return token in {f"{name}(" for name in function_names()}
 
     @staticmethod
     def _is_opening_token(token: str) -> bool:

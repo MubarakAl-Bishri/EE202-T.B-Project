@@ -1,32 +1,21 @@
 """Validation and user-facing error translation for calculator expressions."""
 
+import math
 import re
+from collections.abc import Callable
 
-from core.enums import ErrorType, MathFunction
+import numpy as np
+import sympy
+
+from core.enums import ErrorType
+from core.function_catalog import function_names
 
 
 class ErrorHandler:
-    """
-    Purpose: Validate expression syntax and translate calculation failures for the UI.
-    Inputs: None.
-    Outputs: ErrorHandler - A handler with an empty error history.
-    Side Effects: Stores translated error messages during the session.
-    How to Handle: Validate tokens before evaluation and translate raised exceptions.
-    Edge/Base Cases: Unknown exceptions are mapped to a generic invalid-input message.
-    """
+    """Centralize expression validation, evaluation helpers, and error messages."""
 
-    def __init__(self) -> None:
-        """Initialize an empty error history.
-
-        Inputs: None.
-        Outputs: None.
-        Side Effects: Creates the internal error-history list.
-        How to Handle: Record user-facing messages through `translate_exception`.
-        Edge/Base Cases: None.
-        """
-        self._history: list[str] = []
-
-    def validate_syntax(self, tokens: list[str]) -> bool:
+    @staticmethod
+    def validate_syntax(tokens: list[str]) -> bool:
         """
         Purpose: Scans the parser's token list before evaluation to ensure mathematical validity.
         Inputs: tokens (list[str]) - The proposed mathematical expression.
@@ -42,8 +31,8 @@ class ErrorHandler:
         if not tokens:
             return False
 
-        # Use enum values to recognize only function names supported by the engine.
-        function_names = {function.value for function in MathFunction}
+        # Use the shared catalog to recognize supported function names and aliases.
+        supported_functions = set(function_names())
         normalized_tokens: list[str] = []
         index = 0
 
@@ -54,7 +43,7 @@ class ErrorHandler:
             if not isinstance(token, str):
                 return False
 
-            if token in function_names:
+            if token in supported_functions:
                 # A function name is valid only when it is followed by its argument group.
                 if index + 1 >= len(tokens) or tokens[index + 1] != "(":
                     return False
@@ -70,7 +59,7 @@ class ErrorHandler:
         # Operators and function-opening forms accepted by the expression grammar.
         operators = {"+", "-", "*", "/", "^"}
         postfix_operators = {"%"}
-        function_tokens = {f"{name}(" for name in function_names}
+        function_tokens = {f"{name}(" for name in supported_functions}
         # `depth` tracks matching parentheses; `expecting_operand` tracks grammar state.
         depth = 0
         expecting_operand = True
@@ -98,7 +87,7 @@ class ErrorHandler:
                 if expecting_operand:
                     return False
                 expecting_operand = False
-            elif self._is_operand(token):
+            elif ErrorHandler._is_operand(token):
                 # A valid operand completes the current term.
                 expecting_operand = False
             else:
@@ -121,21 +110,68 @@ class ErrorHandler:
         """
         if token in {"π", "e"}:
             return True
-
         try:
-            # Accept standard signed integer/decimal representations directly.
             float(token)
         except ValueError:
-            # Also accept joined forms such as 2π or e2, which the engine later splits.
             return bool(re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+|[πe])+", token))
         return True
+
+    @staticmethod
+    def validate_interval(start: float | str, end: float | str) -> tuple[float, float]:
+        """Convert interval bounds to finite numbers and require start < end."""
+        try:
+            start_value = float(start)
+            end_value = float(end)
+        except (TypeError, ValueError) as error:
+            raise ValueError("Start and end must be numbers.") from error
+
+        if not (math.isfinite(start_value) and math.isfinite(end_value)):
+            raise ValueError("Start and end must be finite numbers.")
+        if start_value >= end_value:
+            raise ValueError("Start must be less than end.")
+        return start_value, end_value
+
+    @staticmethod
+    def parse_symbolic(
+        expression: str,
+        *,
+        allow_symbols: bool = False,
+        symbols: dict[str, sympy.Symbol] | None = None,
+    ) -> sympy.Expr:
+        """Validate and parse a symbolic expression through the shared parser."""
+        from core.expression_parser import ExpressionParser
+
+        return ExpressionParser.parse_symbolic(
+            expression, allow_symbols=allow_symbols, symbols=symbols
+        )
+
+    @staticmethod
+    def compile_numpy(expression: str) -> Callable[[np.ndarray], object]:
+        """Validate and compile an expression for repeated NumPy evaluation."""
+        from core.expression_parser import ExpressionParser
+
+        return ExpressionParser.compile_numpy(expression)
+
+    @staticmethod
+    def evaluate_compiled(
+        function: Callable[[np.ndarray], object], x_values: np.ndarray
+    ) -> np.ndarray:
+        """Evaluate a compiled expression and normalize evaluation failures."""
+        from core.expression_parser import ExpressionParser
+
+        return ExpressionParser.evaluate_compiled(function, x_values)
+
+    @classmethod
+    def evaluate_numpy(cls, expression: str, x_values: np.ndarray) -> np.ndarray:
+        """Validate and evaluate an expression over NumPy x-values."""
+        return cls.evaluate_compiled(cls.compile_numpy(expression), x_values)
 
     def translate_exception(self, e: Exception) -> tuple[ErrorType, str]:
         """
         Purpose: Maps standard Python exceptions to custom UI error messages.
         Inputs: e (Exception) - The raw Python error raised by MathEngine (e.g., ZeroDivisionError, ValueError).
         Outputs: tuple[ErrorType, str] - An Enum identifier and a user-friendly string (e.g., "Cannot divide by zero").
-        Side Effects: Appends the translated message to the error history.
+        Side Effects: None.
         How to Handle: Use `isinstance(e, ZeroDivisionError)` to check the error type and return the corresponding enum and string mapping.
         Edge/Base Cases: Unrecognized exception types map to a generic invalid-input error.
         """
@@ -196,28 +232,35 @@ class ErrorHandler:
         else:
             error = (ErrorType.INVALID_INPUT, "The operation could not be completed.")
 
-        # Keep the same user-facing text returned to the caller in the history log.
-        self._history.append(error[1])
         return error
 
-    def get_history(self) -> str:
-        """
-        Purpose: Retrieve the error messages recorded during this session.
-        Inputs: None.
-        Outputs: str - Error messages joined with newline characters.
-        Side Effects: None.
-        How to Handle: Display the returned string when error history is needed.
-        Edge/Base Cases: An empty history produces an empty string.
-        """
-        return "\n".join(self._history)
-
-    def delete_history(self) -> None:
-        """
-        Purpose: Clear the active error history.
-        Inputs: None.
-        Outputs: None.
-        Side Effects: Empties the internal error-history list.
-        How to Handle: Call when the session's previous messages should be discarded.
-        Edge/Base Cases: Clearing an already empty history is safe.
-        """
-        self._history.clear()
+    def message_for(self, error: Exception) -> str:
+        """Return a user-facing message without maintaining a second history."""
+        if isinstance(error, ValueError):
+            detail = str(error).strip()
+            normalized = detail.lower()
+            if normalized in {
+                "empty expression",
+                "cannot evaluate an empty expression.",
+            }:
+                return "Enter an expression."
+            if any(
+                phrase in normalized
+                for phrase in (
+                    "mismatched parentheses",
+                    "unexpected token",
+                    "unexpected end",
+                    "empty parentheses",
+                    "unsupported operator",
+                )
+            ):
+                return "Invalid expression syntax."
+            if (
+                "domain" in normalized
+                or "undefined" in normalized
+                or normalized == "invalid input"
+            ):
+                return self.translate_exception(error)[1]
+            if detail:
+                return detail
+        return self.translate_exception(error)[1]

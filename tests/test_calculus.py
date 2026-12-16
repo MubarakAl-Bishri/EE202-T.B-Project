@@ -12,6 +12,12 @@ class CalculusEngineTests(unittest.TestCase):
     def test_differentiates_a_user_expression(self) -> None:
         result = self.engine.differentiate("x^3 + sin(x)")
         self.assertEqual(result, "3*x**2 + cos(x)")
+        self.assertEqual(self.engine.differentiate("exp(x)"), "exp(x)")
+
+    def test_differentiates_supported_function_aliases(self) -> None:
+        self.assertEqual(
+            self.engine.differentiate("e^x(x) + log10(x)"), "exp(x) + 1/(x*log(10))"
+        )
 
     def test_integrates_indefinitely_and_with_symbolic_bounds(self) -> None:
         self.assertEqual(self.engine.integrate_indefinite("2*x"), "x**2 + C")

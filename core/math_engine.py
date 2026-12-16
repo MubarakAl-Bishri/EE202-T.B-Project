@@ -3,7 +3,9 @@
 import math
 import re
 
-from core.enums import AngleMode, MathFunction
+from core.enums import AngleMode
+from core.error_handler import ErrorHandler
+from core.function_catalog import NUMERIC_EPSILON, function_names, resolve_function
 
 
 class MathEngine:
@@ -12,12 +14,12 @@ class MathEngine:
     Inputs: None.
     Outputs: MathEngine - An engine initialized in degree mode.
     Side Effects: Stores the latest calculation result and current angle mode.
-    How to Handle: Validate expression tokens before calling `evaluate`.
+    How to Handle: Validate expression tokens through the shared ErrorHandler.
     Edge/Base Cases: Invalid syntax and unsupported operations raise exceptions.
     """
 
     # Treat floating-point noise smaller than this threshold as zero.
-    RESULT_EPSILON = 1e-12
+    RESULT_EPSILON = NUMERIC_EPSILON
 
     def __init__(self) -> None:
         """Initialize the result state and default angle mode.
@@ -56,6 +58,8 @@ class MathEngine:
         """
         if not token_list:
             raise ValueError("Cannot evaluate an empty expression.")
+        if not ErrorHandler.validate_syntax(token_list):
+            raise ValueError("Invalid expression syntax.")
 
         # Normalize a private copy so caller-owned parser tokens remain unchanged.
         tokens = token_list.copy()
@@ -63,7 +67,7 @@ class MathEngine:
         # Normalize function tokens.
         # ExpressionParser may provide "sin(" as one token.
         # Build the supported function set once for normalization and call detection.
-        functions = {function.value for function in MathFunction}
+        functions = set(function_names())
 
         normalized = []
 
@@ -71,7 +75,10 @@ class MathEngine:
             # The parser stores a function and its opening parenthesis as one token;
             # split them here so the evaluator can process parenthesis nesting.
             if token.endswith("(") and token[:-1] in functions:
-                normalized.extend([token[:-1], "("])
+                function = resolve_function(token[:-1])
+                if function is None:
+                    raise ValueError("Unsupported mathematical function.")
+                normalized.extend([function.name, "("])
             else:
                 # Constants may be joined to digits in a single parser token.
                 normalized.extend(self._split_constant_token(token))
@@ -123,32 +130,13 @@ class MathEngine:
             # A function name immediately before '(' owns this parenthesized value.
             function_index = open_index - 1
 
-            if function_index >= 0 and tokens[function_index] in functions:
-                # Convert the string name to its enum so dispatch uses known functions.
-                function = tokens[function_index]
-
-                function = MathFunction(function)
-
-                # Keep function families routed to their specialized implementations.
-                if function in {
-                    MathFunction.SIN,
-                    MathFunction.COS,
-                    MathFunction.TAN,
-                    MathFunction.ASIN,
-                    MathFunction.ACOS,
-                    MathFunction.ATAN,
-                }:
-                    result = self.execute_trig(function, inner_result)
-
-                elif function in {
-                    MathFunction.LN,
-                    MathFunction.LOG,
-                    MathFunction.EXPONENTIAL,
-                }:
-                    result = self.execute_log_exp(function, inner_result)
-
-                else:
-                    result = self.execute_power_root(function, inner_result)
+            function = (
+                resolve_function(tokens[function_index])
+                if function_index >= 0
+                else None
+            )
+            if function is not None:
+                result = function.numeric(inner_result, self.angle_mode)
 
                 # Collapse the complete call so any enclosing expression can proceed.
                 tokens[function_index : close_index + 1] = [str(result)]
@@ -369,56 +357,6 @@ class MathEngine:
         """
         self._angle_mode = mode
 
-    def execute_trig(self, func: MathFunction, val: float) -> float:
-        """
-        Purpose: Calculates sine, cosine, tangent, and their inverses.
-        Inputs:
-            - func (MathFunction): The trigonometric function to evaluate.
-            - val (float): The numerical input.
-        Outputs: float - The evaluated trig result.
-        Side Effects: None.
-        How to Handle: Convert input angles to radians for direct trig functions
-            in degree mode; convert inverse results back to degrees in that mode.
-        Edge/Base Cases:
-        - Tangent is undefined where cosine is zero.
-        - Inverse sine and cosine require inputs in the range [-1, 1].
-        - Unsupported function values raise ValueError.
-        """
-        if func in {MathFunction.SIN, MathFunction.COS, MathFunction.TAN}:
-            # Python's trig functions always take radians.
-            angle = math.radians(val) if self.angle_mode == AngleMode.DEGREE else val
-
-            if func == MathFunction.SIN:
-                result = math.sin(angle)
-            elif func == MathFunction.COS:
-                result = math.cos(angle)
-            else:
-                # Avoid returning an unstable, enormous value near an asymptote.
-                if abs(math.cos(angle)) < self.RESULT_EPSILON:
-                    raise ValueError("tan is undefined")
-                result = math.tan(angle)
-            # Normalize tiny trig residuals such as cos(90 degrees) to zero.
-            return 0.0 if abs(result) <= self.RESULT_EPSILON else result
-
-        if func in {MathFunction.ASIN, MathFunction.ACOS, MathFunction.ATAN}:
-            # Inverse sine and cosine are only real-valued over this interval.
-            if func in {MathFunction.ASIN, MathFunction.ACOS} and not -1 <= val <= 1:
-                raise ValueError("Invalid input")
-
-            if func == MathFunction.ASIN:
-                result = math.asin(val)
-            elif func == MathFunction.ACOS:
-                result = math.acos(val)
-            else:
-                result = math.atan(val)
-
-            # Python returns inverse-trig angles in radians; convert for degree mode.
-            if self.angle_mode == AngleMode.DEGREE:
-                result = math.degrees(result)
-            return result
-
-        raise ValueError("Invalid operation")
-
     def execute_arithmetic(self, op: str, a: float, b: float) -> float:
         """
         Purpose: Handles standard binary operations.
@@ -450,64 +388,3 @@ class MathEngine:
 
         else:
             raise ValueError(f"Unsupported operator: {op}")
-
-    def execute_log_exp(self, func: MathFunction, val: float) -> float:
-        """
-        Purpose: Evaluates natural logarithms, base-10 logarithms, and exponentials.
-        Inputs:
-            - func (MathFunction): The logarithmic or exponential function.
-            - val (float): The numerical input.
-        Outputs: float - The calculated result.
-        Side Effects: None.
-        How to Handle: Dispatch to the requested natural log, base-10 log, or
-            exponential operation.
-        Edge/Base Cases:
-        - Logarithms require a positive input.
-        - Unsupported function values raise ValueError.
-        """
-        if func in {MathFunction.LN, MathFunction.LOG} and val <= 0:
-            # Python's real logarithms are undefined for zero and negative inputs.
-            raise ValueError("Domain error: Logarithm of zero or negative number")
-
-        if func == MathFunction.LN:
-            return math.log(val)
-        elif func == MathFunction.LOG:
-            return math.log10(val)
-        elif func == MathFunction.EXPONENTIAL:
-            return math.exp(val)
-
-        raise ValueError("Invalid operation")
-
-    def execute_power_root(self, func: MathFunction, val: float) -> float:
-        """
-        Purpose: Evaluates unary powers, roots, and inverse operations.
-        Inputs:
-            - func (MathFunction): The power, root, or reciprocal function.
-            - val (float): The numerical input.
-        Outputs: float - The calculated result.
-        Side Effects: None.
-        How to Handle: Dispatch to the requested power, square root, or reciprocal.
-        Edge/Base Cases:
-        - Square roots require a non-negative input.
-        - Reciprocal of zero raises ZeroDivisionError.
-        - Unsupported function values raise ValueError.
-        """
-        if func == MathFunction.SQUARE:
-            return val**2
-        elif func == MathFunction.CUBE:
-            return val**3
-        elif func == MathFunction.RECIPROCAL:
-            if val == 0:
-                raise ZeroDivisionError("Cannot divide by zero")
-            return 1 / val
-        elif func in {
-            MathFunction.SQRT,
-            MathFunction.ROOT_SYMBOL,
-            MathFunction.ROOT_X,
-        }:
-            # All currently supported root buttons represent a square root.
-            if val < 0:
-                raise ValueError("Domain error: Square root of a negative number")
-            return math.sqrt(val)
-
-        raise ValueError("Invalid operation")
