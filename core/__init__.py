@@ -1,7 +1,12 @@
 """Public exports for calculator parsing, evaluation, and error handling."""
 
 from .calculus_engine import CalculusEngine
-from .enums import AngleMode, CalculusOperation, ErrorType, MathFunction
+from .enums import (
+    AngleMode,
+    CalculatorShortcut,
+    CalculusOperation,
+    ErrorType,
+)
 from .error_handler import ErrorHandler
 from .expression_parser import ExpressionParser
 from .history_manager import HistoryManager
@@ -12,6 +17,7 @@ from .solver import LinearEquation, SystemSolver
 
 __all__ = [
     "AngleMode",
+    "CalculatorShortcut",
     "CalculusEngine",
     "CalculusOperation",
     "ErrorHandler",
@@ -21,7 +27,6 @@ __all__ = [
     "HistoryManager",
     "LinearEquation",
     "MathEngine",
-    "MathFunction",
     "PredefinedFunction",
     "SystemSolver",
 ]

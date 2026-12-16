@@ -1,8 +1,9 @@
 import unittest
 
-from core.enums import AngleMode
+from core.enums import AngleMode, CalculatorShortcut
 from core.error_handler import ErrorHandler
 from core.expression_parser import ExpressionParser
+from core.function_catalog import resolve_function
 from core.math_engine import MathEngine
 
 
@@ -142,14 +143,45 @@ class CalculatorInputTests(unittest.TestCase):
         self.assertEqual(MathEngine().evaluate(tokens), 512.0)
         self.assertEqual(tokens, ["2", "^", "3", "^", "2"])
 
-    def test_error_translation_records_and_clears_user_messages(self) -> None:
+    def test_error_translation_is_shared_and_stateless(self) -> None:
         handler = ErrorHandler()
-        _, empty_message = handler.translate_exception(ValueError("Empty expression"))
-        _, syntax_message = handler.translate_exception(SyntaxError("bad syntax"))
+        empty_type, empty_message = handler.translate_exception(
+            ValueError("Empty expression")
+        )
+        syntax_type, syntax_message = handler.translate_exception(
+            SyntaxError("bad syntax")
+        )
 
-        self.assertEqual(handler.get_history(), f"{empty_message}\n{syntax_message}")
-        handler.delete_history()
-        self.assertEqual(handler.get_history(), "")
+        self.assertEqual(empty_type.value, "EMPTY_INPUT")
+        self.assertEqual(syntax_type.value, "SYNTAX_ERROR")
+        self.assertEqual(
+            handler.message_for(ValueError("Empty expression")), empty_message
+        )
+        self.assertEqual(handler.message_for(SyntaxError("bad syntax")), syntax_message)
+
+    def test_scientific_notation_and_shared_math_functions(self) -> None:
+        parser = ExpressionParser()
+        parser.set_expression_text("1.25e-3 * 8e2 + abs(-3) + exp(0)")
+
+        self.assertEqual(MathEngine().evaluate(parser.token_list), 5.0)
+        parser.set_expression_text("2pi")
+        self.assertAlmostEqual(
+            MathEngine().evaluate(parser.token_list), 2 * 3.141592653589793
+        )
+
+    def test_function_aliases_share_specs_and_evaluate_in_calculator(self) -> None:
+        parser = ExpressionParser()
+        parser.set_expression_text("√(9) + log10(100) + e^x(0)")
+
+        self.assertTrue(ErrorHandler.validate_syntax(parser.token_list))
+        self.assertEqual(MathEngine().evaluate(parser.token_list), 6.0)
+        self.assertIs(resolve_function("√x"), resolve_function("sqrt"))
+        self.assertIs(resolve_function("e^x"), resolve_function("exp"))
+        self.assertEqual(CalculatorShortcut.SQUARE.value, "x²(")
+
+    def test_math_engine_uses_shared_validation(self) -> None:
+        with self.assertRaisesRegex(ValueError, "Invalid expression syntax"):
+            MathEngine().evaluate(["2", "+"])
 
 
 if __name__ == "__main__":

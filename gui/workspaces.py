@@ -1,11 +1,13 @@
 """Build the calculator's workspace pages and shared navigation shell."""
 
-import math
+from collections.abc import Callable
 from typing import ClassVar
 
+from matplotlib.backend_bases import MouseButton, MouseEvent
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QFocusEvent
 from PyQt6.QtWidgets import (
     QButtonGroup,
     QComboBox,
@@ -18,14 +20,14 @@ from PyQt6.QtWidgets import (
     QListWidgetItem,
     QMainWindow,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from core.predefined_function import PredefinedFunction
-from core.solver import LinearEquation
+from core.predefined_function import PREDEFINED_FUNCTIONS, PredefinedFunction
 
 
 def _create_page(page: QWidget, title: str, subtitle: str) -> QVBoxLayout:
@@ -122,8 +124,10 @@ class FunctionKeypad(QWidget):
         ("cos", "cos("),
         ("tan", "tan("),
         ("ln", "ln("),
+        ("log", "log("),
         ("exp", "exp("),
         ("sqrt", "sqrt("),
+        ("abs", "abs("),
         ("π", "pi"),
     )
 
@@ -370,8 +374,16 @@ class HomePage(QWidget):
             self.entry_selected.emit(expression, kind)
 
 
+class _SolverEquationInput(QLineEdit):
+    focus_received = pyqtSignal()
+
+    def focusInEvent(self, event: QFocusEvent) -> None:
+        super().focusInEvent(event)
+        self.focus_received.emit()
+
+
 class SystemSolverPage(QWidget):
-    """Two-equation input form and result display."""
+    """Equation editor and result display for arbitrary equation systems."""
 
     solve_requested = pyqtSignal()
 
@@ -379,42 +391,51 @@ class SystemSolverPage(QWidget):
         super().__init__()
         layout = _create_page(
             self,
-            "Linear System Solver",
-            "Enter the coefficients for two equations in two unknowns.",
+            "System Solver",
+            "Enter one equation per row. Unknown variables are detected automatically.",
         )
 
         input_card, input_layout = _create_card()
-        heading = QLabel("EQUATION COEFFICIENTS")
+        self.input_card = input_card
+        input_card.setSizePolicy(
+            QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding
+        )
+        heading = QLabel("EQUATION SYSTEM")
         heading.setObjectName("sectionLabel")
         input_layout.addWidget(heading)
+        self.equation_scroll = QScrollArea()
+        self.equation_scroll.setWidgetResizable(True)
+        self.equation_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.equation_scroll.setMinimumHeight(200)
+        self.equation_scroll.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
+        )
+        equation_container = QWidget()
+        self.equations_layout = QVBoxLayout()
+        self.equations_layout.setSpacing(8)
+        self.equation_fields: list[QLineEdit] = []
+        self._active_equation_field: QLineEdit | None = None
+        equation_container.setLayout(self.equations_layout)
+        self.equation_scroll.setWidget(equation_container)
+        input_layout.addWidget(self.equation_scroll)
 
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(8)
-        grid.setVerticalSpacing(8)
-        self.a1_edit = _create_input("a₁")
-        self.b1_edit = _create_input("b₁")
-        self.c1_edit = _create_input("c₁")
-        self.a2_edit = _create_input("a₂")
-        self.b2_edit = _create_input("b₂")
-        self.c2_edit = _create_input("c₂")
-
-        grid.addWidget(self._row_label("Eq 1"), 0, 0)
-        grid.addWidget(self.a1_edit, 0, 1)
-        grid.addWidget(self._row_label("x +"), 0, 2)
-        grid.addWidget(self.b1_edit, 0, 3)
-        grid.addWidget(self._row_label("y ="), 0, 4)
-        grid.addWidget(self.c1_edit, 0, 5)
-        grid.addWidget(self._row_label("Eq 2"), 1, 0)
-        grid.addWidget(self.a2_edit, 1, 1)
-        grid.addWidget(self._row_label("x +"), 1, 2)
-        grid.addWidget(self.b2_edit, 1, 3)
-        grid.addWidget(self._row_label("y ="), 1, 4)
-        grid.addWidget(self.c2_edit, 1, 5)
-        grid.setColumnStretch(1, 1)
-        grid.setColumnStretch(3, 1)
-        grid.setColumnStretch(5, 1)
-        input_layout.addLayout(grid)
-        layout.addWidget(input_card)
+        self.add_equation_button = QPushButton("Add Equation")
+        self.add_equation_button.setObjectName("secondaryButton")
+        self.remove_equation_button = QPushButton("Remove Equation")
+        self.remove_equation_button.setObjectName("secondaryButton")
+        equation_controls = QHBoxLayout()
+        equation_controls.addWidget(self.add_equation_button)
+        equation_controls.addWidget(self.remove_equation_button)
+        equation_controls.addStretch(1)
+        input_layout.addLayout(equation_controls)
+        self.function_keypad = FunctionKeypad()
+        self.function_keypad.symbol_clicked.connect(self._insert_function)
+        input_layout.addWidget(self.function_keypad)
+        self.add_equation_button.clicked.connect(self.add_equation)
+        self.remove_equation_button.clicked.connect(self.remove_equation)
+        self.add_equation()
+        self.add_equation()
+        layout.addWidget(input_card, 1)
 
         self.solve_button = QPushButton("Solve System")
         self.solve_button.setObjectName("primaryButton")
@@ -427,8 +448,9 @@ class SystemSolverPage(QWidget):
         layout.addLayout(button_row)
 
         result_card, result_layout = _create_card()
+        self.result_card = result_card
         result_header = QHBoxLayout()
-        result_title = QLabel("RESULTS VECTOR")
+        result_title = QLabel("RESULTS")
         result_title.setObjectName("sectionLabel")
         self.status_label = QLabel("READY")
         self.status_label.setObjectName("statusBadge")
@@ -436,57 +458,69 @@ class SystemSolverPage(QWidget):
         result_header.addStretch(1)
         result_header.addWidget(self.status_label)
         result_layout.addLayout(result_header)
-        self.result_label = QLabel("x = ?       y = ?")
+        self.result_label = QLabel("")
         self.result_label.setObjectName("workspaceResult")
+        self.result_label.setWordWrap(True)
         result_layout.addWidget(self.result_label)
         self.error_label = QLabel("")
         self.error_label.setObjectName("workspaceError")
         self.error_label.setWordWrap(True)
         result_layout.addWidget(self.error_label)
         layout.addWidget(result_card)
-        layout.addStretch(1)
 
-    @staticmethod
-    def _row_label(text: str) -> QLabel:
-        label = QLabel(text)
+    def add_equation(self) -> None:
+        """Append one equation input to the system."""
+        row = QHBoxLayout()
+        label = QLabel(f"Eq {len(self.equation_fields) + 1}")
         label.setObjectName("fieldLabel")
-        return label
-
-    @staticmethod
-    def _read_number(field: QLineEdit, name: str) -> float:
-        text = field.text().strip()
-        if not text:
-            raise ValueError(f"{name} is required.")
-        try:
-            value = float(text)
-        except ValueError as error:
-            raise ValueError(f"{name} must be a number.") from error
-        if not math.isfinite(value):
-            raise ValueError(f"{name} must be finite.")
-        return value
-
-    def read_equations(self) -> tuple[LinearEquation, LinearEquation]:
-        """Read and validate the two coefficient rows."""
-        eq1 = LinearEquation(
-            self._read_number(self.a1_edit, "a₁"),
-            self._read_number(self.b1_edit, "b₁"),
-            self._read_number(self.c1_edit, "c₁"),
+        field = _SolverEquationInput()
+        field.setObjectName("workspaceInput")
+        field.setPlaceholderText("Example: x + y = 5")
+        field.focus_received.connect(
+            lambda field=field: setattr(self, "_active_equation_field", field)
         )
-        eq2 = LinearEquation(
-            self._read_number(self.a2_edit, "a₂"),
-            self._read_number(self.b2_edit, "b₂"),
-            self._read_number(self.c2_edit, "c₂"),
-        )
-        return eq1, eq2
+        row.addWidget(label)
+        row.addWidget(field, 1)
+        self.equations_layout.addLayout(row)
+        self.equation_fields.append(field)
+        self._active_equation_field = field
+        self.remove_equation_button.setEnabled(len(self.equation_fields) > 1)
 
-    def show_result(self, x: float, y: float) -> None:
-        """Display a successful unique solution."""
+    def remove_equation(self) -> None:
+        """Remove the last equation input, keeping at least one row."""
+        if len(self.equation_fields) <= 1:
+            return
+        self.equation_fields.pop()
+        self._active_equation_field = self.equation_fields[-1]
+        row = self.equations_layout.takeAt(self.equations_layout.count() - 1)
+        if row is not None:
+            while row.count():
+                item = row.takeAt(0)
+                widget = item.widget()
+                if widget is not None:
+                    widget.deleteLater()
+        self.remove_equation_button.setEnabled(len(self.equation_fields) > 1)
+
+    def read_equations(self) -> list[str]:
+        """Read every equation without silently ignoring empty inputs."""
+        equations = [field.text().strip() for field in self.equation_fields]
+        if any(not equation for equation in equations):
+            raise ValueError("Enter every equation in the system.")
+        return equations
+
+    def _insert_function(self, function: str) -> None:
+        """Insert a common function into the focused equation field."""
+        field = self._active_equation_field or self.equation_fields[-1]
+        field.insert(function)
+
+    def show_result(self, result: str, *, multiple: bool = False) -> None:
+        """Display one or more symbolic solutions."""
         self.error_label.clear()
-        self.status_label.setText("UNIQUE SOLUTION")
+        self.status_label.setText("MULTIPLE SOLUTIONS" if multiple else "SOLVED")
         self.status_label.setProperty("state", "success")
         self.status_label.style().unpolish(self.status_label)
         self.status_label.style().polish(self.status_label)
-        self.result_label.setText(f"x = {x:.4f}       y = {y:.4f}")
+        self.result_label.setText(result)
 
     def show_error(self, message: str) -> None:
         """Display a validation or solver error without hiding the inputs."""
@@ -494,7 +528,7 @@ class SystemSolverPage(QWidget):
         self.status_label.setProperty("state", "error")
         self.status_label.style().unpolish(self.status_label)
         self.status_label.style().polish(self.status_label)
-        self.result_label.setText("x = ?       y = ?")
+        self.result_label.clear()
         self.error_label.setText(message)
 
 
@@ -503,17 +537,18 @@ class FunctionPlotterPage(QWidget):
 
     plot_requested = pyqtSignal()
     export_requested = pyqtSignal()
+    reset_view_requested = pyqtSignal()
     PREDEFINED_EXPRESSIONS: ClassVar[dict[str, str]] = {
-        "Linear": "x",
-        "Quadratic": "x^2",
-        "Cubic": "x^3",
-        "Sine": "sin(x)",
-        "Cosine": "cos(x)",
-        "Exponential": "exp(x)",
-        "Natural logarithm": "ln(x)",
+        name: expression
+        for name, (_equation, expression) in PREDEFINED_FUNCTIONS.items()
     }
 
-    def __init__(self, figure: Figure) -> None:
+    def __init__(
+        self,
+        figure: Figure,
+        *,
+        resample_callback: Callable[[], None] | None = None,
+    ) -> None:
         super().__init__()
         layout = _create_page(
             self,
@@ -570,6 +605,15 @@ class FunctionPlotterPage(QWidget):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
         graph_layout.addWidget(self.canvas, 1)
+        if resample_callback is not None:
+            self.canvas.mpl_connect("resize_event", lambda _event: resample_callback())
+        self._pan_origin: (
+            tuple[float, float, tuple[float, float], tuple[float, float]] | None
+        ) = None
+        self.canvas.mpl_connect("button_press_event", self._start_pan)
+        self.canvas.mpl_connect("motion_notify_event", self._pan_graph)
+        self.canvas.mpl_connect("button_release_event", self._stop_pan)
+        self.canvas.mpl_connect("scroll_event", self._zoom_graph)
         self.main_content_layout.addWidget(self.graph_card, 4)
 
         self.settings_card, settings_layout = _create_card()
@@ -580,6 +624,13 @@ class FunctionPlotterPage(QWidget):
         settings_title = QLabel("Graph Settings")
         settings_title.setObjectName("sectionTitle")
         settings_layout.addWidget(settings_title)
+        self.reset_view_button = QPushButton("Reset View")
+        self.reset_view_button.setObjectName("secondaryButton")
+        self.reset_view_button.setProperty("compactButton", True)
+        self.reset_view_button.clicked.connect(
+            lambda _checked=False: self.reset_view_requested.emit()
+        )
+        settings_layout.addWidget(self.reset_view_button)
         self.start_edit = _create_input("-10")
         self.start_edit.setText("-10")
         self.end_edit = _create_input("10")
@@ -628,6 +679,69 @@ class FunctionPlotterPage(QWidget):
         self.line_style_combo.currentIndexChanged.connect(self._request_plot)
         self.marker_combo.currentIndexChanged.connect(self._request_plot)
         self.color_combo.currentIndexChanged.connect(self._request_plot)
+
+    def _start_pan(self, event: MouseEvent) -> None:
+        """Begin panning when the left mouse button is pressed over the graph."""
+        if (
+            event.inaxes is not self.canvas.figure.axes[0]
+            or event.button != MouseButton.LEFT
+        ):
+            return
+        axes = event.inaxes
+        self._pan_origin = (
+            event.x,
+            event.y,
+            axes.get_xlim(),
+            axes.get_ylim(),
+        )
+        self.canvas.setCursor(Qt.CursorShape.ClosedHandCursor)
+
+    def _pan_graph(self, event: MouseEvent) -> None:
+        """Move both axes with the pointer while the left button is held."""
+        if self._pan_origin is None:
+            return
+
+        start_x, start_y, x_limits, y_limits = self._pan_origin
+        axes = self.canvas.figure.axes[0]
+        width = axes.bbox.width
+        height = axes.bbox.height
+        if width <= 0 or height <= 0:
+            return
+
+        delta_x = -(event.x - start_x) * (x_limits[1] - x_limits[0]) / width
+        delta_y = -(event.y - start_y) * (y_limits[1] - y_limits[0]) / height
+        axes.set_xlim(x_limits[0] + delta_x, x_limits[1] + delta_x)
+        axes.set_ylim(y_limits[0] + delta_y, y_limits[1] + delta_y)
+        self.canvas.draw_idle()
+
+    def _stop_pan(self, _event: MouseEvent) -> None:
+        """Stop panning and restore the default mouse cursor."""
+        if self._pan_origin is not None:
+            self._pan_origin = None
+            self.canvas.unsetCursor()
+
+    def _zoom_graph(self, event: MouseEvent) -> None:
+        """Zoom around the mouse position when the wheel is scrolled."""
+        if (
+            event.inaxes is not self.canvas.figure.axes[0]
+            or event.xdata is None
+            or event.ydata is None
+        ):
+            return
+
+        scale = 1.2 ** (-event.step)
+        axes = event.inaxes
+        x_start, x_end = axes.get_xlim()
+        y_start, y_end = axes.get_ylim()
+        axes.set_xlim(
+            event.xdata + (x_start - event.xdata) * scale,
+            event.xdata + (x_end - event.xdata) * scale,
+        )
+        axes.set_ylim(
+            event.ydata + (y_start - event.ydata) * scale,
+            event.ydata + (y_end - event.ydata) * scale,
+        )
+        self.canvas.draw_idle()
 
     def _set_custom_expression_for_function(self, function_name: str) -> None:
         """Keep the custom field matched to the selected preset or custom mode."""

@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from matplotlib.backend_bases import MouseButton, MouseEvent
 from matplotlib.figure import Figure
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
@@ -28,6 +29,7 @@ from gui.workspaces import (
     FunctionPlotterPage,
     HistoryPage,
     HomePage,
+    SystemSolverPage,
     WorkspaceTile,
 )
 
@@ -233,6 +235,83 @@ class WorkspaceWidgetTests(unittest.TestCase):
         self.assertTrue(page.integration_controls.isHidden())
         self.assertIs(page.expression_edit, page.differentiation_edit)
 
+    def test_solver_page_has_dynamic_equations_and_calculus_style_function_buttons(
+        self,
+    ) -> None:
+        page = SystemSolverPage()
+
+        self.assertEqual(len(page.equation_fields), 2)
+        self.assertFalse(hasattr(page, "linear_button"))
+        self.assertFalse(hasattr(page, "nonlinear_button"))
+        self.assertIsInstance(page.function_keypad, FunctionKeypad)
+        self.assertEqual(
+            page.function_keypad.layout().count(),
+            len(FunctionKeypad.SYMBOLS),
+        )
+        page.add_equation()
+        self.assertEqual(len(page.equation_fields), 3)
+        page.remove_equation()
+        self.assertEqual(len(page.equation_fields), 2)
+        self.assertEqual(
+            page.input_card.sizePolicy().verticalPolicy(),
+            QSizePolicy.Policy.Expanding,
+        )
+        self.assertGreaterEqual(page.equation_scroll.minimumHeight(), 200)
+        self.assertLess(
+            page.layout().indexOf(page.input_card),
+            page.layout().indexOf(page.result_card),
+        )
+
+    def test_controller_solves_equations_with_scientific_notation(self) -> None:
+        history = HistoryManager(":memory:")
+        with patch("gui.calculator_controller.HistoryManager", return_value=history):
+            controller = CalculatorController()
+
+        try:
+            page = controller._solver_page
+            page.equation_fields[0].setText("1e3*x + y = 1002")
+            page.equation_fields[1].setText("x + y = 3")
+
+            controller.on_solve_clicked()
+
+            self.assertIn("x = 1", page.result_label.text())
+            self.assertIn("y = 2", page.result_label.text())
+            self.assertEqual(page.error_label.text(), "")
+
+            page.equation_fields[0].setText("x^2 + y^2 = 25")
+            page.equation_fields[1].setText("y = 3")
+            controller.on_solve_clicked()
+
+            self.assertEqual(page.status_label.text(), "MULTIPLE SOLUTIONS")
+            self.assertIn("x = -4", page.result_label.text())
+            self.assertIn("x = 4", page.result_label.text())
+        finally:
+            controller._application.aboutToQuit.disconnect(controller._history.close)
+            controller._history.close()
+            controller._window.close()
+
+    def test_controller_reset_view_button_centers_the_plot_on_origin(self) -> None:
+        history = HistoryManager(":memory:")
+        with patch("gui.calculator_controller.HistoryManager", return_value=history):
+            controller = CalculatorController()
+
+        try:
+            page = controller._plotter_page
+            axes = controller._plotter.axes
+            self.assertFalse(hasattr(page, "navigation_toolbar"))
+            axes.set_xlim(2, 4)
+            axes.set_ylim(3, 5)
+
+            page.reset_view_button.click()
+            self.application.processEvents()
+
+            self.assertEqual(axes.get_xlim(), (-10, 10))
+            self.assertAlmostEqual(sum(axes.get_ylim()), 0)
+        finally:
+            controller._application.aboutToQuit.disconnect(controller._history.close)
+            controller._history.close()
+            controller._window.close()
+
     def test_plotter_keeps_dropdown_and_custom_expression_in_sync(self) -> None:
         page = FunctionPlotterPage(GraphPlotter().figure)
         requested_plots: list[bool] = []
@@ -280,6 +359,67 @@ class WorkspaceWidgetTests(unittest.TestCase):
         )
         self.assertEqual(page.expression_card.layout().spacing(), 8)
         self.assertEqual(page.settings_card.layout().spacing(), 8)
+
+    def test_graph_mouse_wheel_zoom_is_centered_on_the_pointer(self) -> None:
+        plotter = GraphPlotter()
+        plotter.plot("Sine", -5, 5)
+        page = FunctionPlotterPage(
+            plotter.figure,
+            resample_callback=plotter.resample_current_view,
+        )
+        page.canvas.draw()
+        axes = plotter.axes
+        x_before, y_before = axes.get_xlim(), axes.get_ylim()
+        mouse_x, mouse_y = axes.transData.transform((0, 0))
+        event = MouseEvent(
+            "scroll_event",
+            page.canvas,
+            mouse_x,
+            mouse_y,
+            button="up",
+            step=1,
+        )
+
+        page._zoom_graph(event)
+        self.application.processEvents()
+
+        x_after, y_after = axes.get_xlim(), axes.get_ylim()
+        self.assertLess(x_after[1] - x_after[0], x_before[1] - x_before[0])
+        self.assertLess(y_after[1] - y_after[0], y_before[1] - y_before[0])
+        self.assertLess(abs(x_after[0] + x_after[1]), 1e-10)
+
+    def test_graph_drag_pans_both_axes_without_a_toolbar(self) -> None:
+        plotter = GraphPlotter()
+        plotter.plot("Sine", -5, 5)
+        page = FunctionPlotterPage(plotter.figure)
+        page.canvas.draw()
+        axes = plotter.axes
+        x_before, y_before = axes.get_xlim(), axes.get_ylim()
+        mouse_x, mouse_y = axes.transData.transform((0, 0))
+        press = MouseEvent(
+            "button_press_event",
+            page.canvas,
+            mouse_x,
+            mouse_y,
+            button=MouseButton.LEFT,
+        )
+        page._start_pan(press)
+        motion = MouseEvent(
+            "motion_notify_event",
+            page.canvas,
+            mouse_x + 20,
+            mouse_y + 20,
+            button=MouseButton.LEFT,
+        )
+
+        page._pan_graph(motion)
+        page._stop_pan(motion)
+        self.application.processEvents()
+
+        self.assertLess(sum(axes.get_xlim()), sum(x_before))
+        self.assertLess(sum(axes.get_ylim()), sum(y_before))
+        self.assertIsNone(page._pan_origin)
+        self.assertFalse(hasattr(page, "navigation_toolbar"))
 
     def test_controller_plots_custom_selection_without_preset_lookup(self) -> None:
         plotter = GraphPlotter()

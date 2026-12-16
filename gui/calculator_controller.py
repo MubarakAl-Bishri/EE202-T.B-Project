@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (
 
 from core import (
     AngleMode,
+    CalculatorShortcut,
     CalculusEngine,
     CalculusOperation,
     ErrorHandler,
@@ -79,7 +80,6 @@ class CalculatorController:
         self._history = HistoryManager()
         self._calculus_engine = CalculusEngine()
         self._plotter = GraphPlotter()
-        self._solver: SystemSolver | None = None
         self._angle_group = QButtonGroup(self._window)
         self._angle_group.setExclusive(True)
         self._angle_group.addButton(self._ui.degreesButton)
@@ -190,6 +190,7 @@ class CalculatorController:
         self._solver_page.solve_requested.connect(self.on_solve_clicked)
         self._plotter_page.plot_requested.connect(self.on_plot_clicked)
         self._plotter_page.export_requested.connect(self.on_export_clicked)
+        self._plotter_page.reset_view_requested.connect(self.on_reset_plot_view)
         self._calculus_page.operation_requested.connect(self.on_calculus_clicked)
         self._history_page.entry_selected.connect(self.on_history_entry_selected)
         self._home_page.entry_selected.connect(self.on_history_entry_selected)
@@ -222,7 +223,10 @@ class CalculatorController:
         self._calculator_page = calculator_page
         self._home_page = HomePage()
         self._solver_page = SystemSolverPage()
-        self._plotter_page = FunctionPlotterPage(self._plotter.figure)
+        self._plotter_page = FunctionPlotterPage(
+            self._plotter.figure,
+            resample_callback=self._plotter.resample_current_view,
+        )
         self._calculus_page = CalculusPage()
         self._history_page = HistoryPage()
         self._workspace_pages = {
@@ -253,16 +257,19 @@ class CalculatorController:
         self._home_page.refresh_recent(entries)
 
     def on_solve_clicked(self) -> None:
-        """Read two equations, solve them, and display the result or error."""
+        """Solve the entered linear or nonlinear equation system."""
         try:
-            eq1, eq2 = self._solver_page.read_equations()
-            self._solver = SystemSolver(eq1, eq2)
-            x, y = self._solver.solve()
-        except ValueError as error:
-            self._solver_page.show_error(str(error))
+            solutions = SystemSolver.solve_equations(self._solver_page.read_equations())
+        except (ArithmeticError, TypeError, ValueError) as error:
+            self._show_workspace_error(self._solver_page, error)
             return
 
-        self._solver_page.show_result(x, y)
+        result = "\n".join(
+            f"Solution {index}: "
+            + ", ".join(f"{name} = {value}" for name, value in solution.items())
+            for index, solution in enumerate(solutions, start=1)
+        )
+        self._solver_page.show_result(result, multiple=len(solutions) > 1)
 
     def on_plot_clicked(self, *_args: object) -> None:
         """Plot the selected predefined or custom function with current styling."""
@@ -275,7 +282,9 @@ class CalculatorController:
         ):
             custom_expression = ""
         elif not custom_expression.strip():
-            self._plotter_page.show_error("Enter or select a function.")
+            self._show_workspace_error(
+                self._plotter_page, ValueError("Enter or select a function.")
+            )
             return
 
         try:
@@ -288,12 +297,17 @@ class CalculatorController:
                 marker=self._plotter_page.marker_combo.currentData(),
                 color=self._plotter_page.color_combo.currentData(),
             )
-        except ValueError as error:
-            self._plotter_page.show_error(str(error))
+        except (ArithmeticError, TypeError, ValueError) as error:
+            self._show_workspace_error(self._plotter_page, error)
             return
 
         self._plotter_page.error_label.clear()
         self._plotter_page.canvas.draw()
+
+    def on_reset_plot_view(self) -> None:
+        """Restore the plot's default, origin-centered view."""
+        self._plotter.reset_view()
+        self._plotter_page.canvas.draw_idle()
 
     def on_export_clicked(self) -> None:
         """Choose an image path and export the current graph."""
@@ -308,7 +322,9 @@ class CalculatorController:
         try:
             self._plotter.save(path)
         except (OSError, ValueError) as error:
-            self._plotter_page.show_error(f"Could not save graph: {error}")
+            self._show_workspace_error(
+                self._plotter_page, ValueError(f"Could not save graph: {error}")
+            )
             return
         self._plotter_page.error_label.clear()
         QMessageBox.information(self._window, "Graph saved", f"Graph saved to:\n{path}")
@@ -333,11 +349,19 @@ class CalculatorController:
                     page.lower_edit.text(),
                     page.upper_edit.text(),
                 )
-        except ValueError as error:
-            page.show_error(str(error))
+        except (ArithmeticError, TypeError, ValueError) as error:
+            self._show_workspace_error(page, error)
             return
 
         page.show_result(result)
+
+    def _show_workspace_error(
+        self,
+        page: SystemSolverPage | FunctionPlotterPage | CalculusPage,
+        error: Exception,
+    ) -> None:
+        """Route workspace failures through the shared error-message handler."""
+        page.show_error(self._error_handler.message_for(error))
 
     def on_history_entry_selected(self, expression: str, kind: str) -> None:
         """Restore a history entry to the calculator and recalculate successes."""
@@ -356,15 +380,18 @@ class CalculatorController:
             return
 
         self._parser.set_expression_text(self._ui.expressionInput.text())
-        if token == "e^x(":
+        if token == CalculatorShortcut.EXPONENTIAL.value:
             self._parser.insert_exponential()
             self._sync_display()
-        elif token in {"x²(", "x³("}:
-            exponent = 2 if token == "x²(" else 3
+        elif token in {
+            CalculatorShortcut.SQUARE.value,
+            CalculatorShortcut.CUBE.value,
+        }:
+            exponent = 2 if token == CalculatorShortcut.SQUARE.value else 3
             if not self._parser.apply_power(exponent):
                 return
             self._sync_display()
-        elif token == "1/x(":
+        elif token == CalculatorShortcut.RECIPROCAL.value:
             self._parser.apply_reciprocal()
             self._sync_display()
         elif token == ".":
@@ -423,7 +450,7 @@ class CalculatorController:
                 if not tokens
                 else SyntaxError("Invalid expression syntax.")
             )
-            _, message = self._error_handler.translate_exception(error)
+            message = self._error_handler.message_for(error)
             self._show_error(message)
             if record_history:
                 self._history.add_error(expression, message)
@@ -435,7 +462,7 @@ class CalculatorController:
             if not math.isfinite(result):
                 raise OverflowError("The result is not finite.")
         except (ArithmeticError, TypeError, ValueError) as error:
-            _, message = self._error_handler.translate_exception(error)
+            message = self._error_handler.message_for(error)
             self._show_error(message)
             if record_history:
                 self._history.add_error(expression, message)

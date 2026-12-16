@@ -21,31 +21,44 @@ expression.
 
 ## Calculation and data services
 
-- `core/expression_parser.py` tokenizes editable expressions and retains keypad
-  operations for signs, powers, and reciprocals.
+- `core/expression_parser.py` tokenizes editable expressions, retains keypad
+  operations for signs, powers, and reciprocals, and provides the shared
+  restricted parser for symbolic and NumPy expression evaluation.
+- `core/enums.py` defines shared non-function types and calculator shortcut
+  actions.
+- `core/function_catalog.py` is the single source for each math function's name,
+  aliases, calculator evaluator, and SymPy evaluator. It also stores graph
+  preset labels and expressions. The parser, validator, calculator, and graph
+  presets all use these definitions.
 - `core/math_engine.py` evaluates arithmetic, percentages, constants,
   trigonometric and inverse-trigonometric functions, logarithms, exponentials,
-  and roots. `core/enums.py` defines shared angle modes and operation types.
-- `core/error_handler.py` validates calculator tokens and translates evaluation
-  errors for the GUI.
-- `core/solver.py` defines `LinearEquation` and solves two equations in two
-  unknowns. `SystemSolverPage` validates its six numeric fields before the
-  controller calls the solver.
-- `core/predefined_function.py` supplies the seven predefined plots and safely
-  evaluates custom expressions using a restricted mathematical syntax.
-  `core/plot.py` (`GraphPlotter`) samples functions, draws labeled and gridded
-  Matplotlib figures, applies line styles/markers/colors, and exports images.
-- `core/calculus_engine.py` parses supported expressions and owns all SymPy
+  roots, and absolute values using the catalog's numeric evaluators.
+- `core/error_handler.py` is the shared validation and error-translation
+  service. Calculator, calculus, solving, and plotting route their expression
+  validation/evaluation helpers through it; no service maintains a separate
+  error handler. `HistoryManager` is the single source of persisted calculation
+  and error history.
+- `core/solver.py` retains `LinearEquation` for direct two-variable linear
+  solving and provides symbolic solving for square systems of linear or
+  nonlinear equations. The solver infers unknowns from the entered equations.
+- `core/predefined_function.py` evaluates catalogued graph presets and applies
+  graph-specific domain checks; it uses the shared expression parser for
+  predefined and custom evaluation. `core/plot.py` (`GraphPlotter`) samples
+  functions, draws labeled and gridded Matplotlib figures at a density based on
+  the visible canvas, resamples on view changes, and applies line
+  styles/markers/colors. The plotter workspace provides direct mouse-drag pan,
+  wheel zoom, and an origin-centered reset view.
+- `core/calculus_engine.py` uses the shared expression parser and owns SymPy
   differentiation and integration logic. `CalculusPage` collects an operation,
   expression, and optional definite-integral bounds.
 - `core/history_manager.py` (`HistoryManager`) stores calculator results and
   errors in SQLite under the user's home directory. `HistoryPage` displays the
   saved entries.
 
-The controller passes validated page input to these services and displays
-their results or user-facing errors. Custom plot expressions are limited to
-arithmetic, `x`, and the supported one-argument functions; calculator and
-calculus logic do not evaluate arbitrary Python input.
+The controller passes page input to these services and displays their results
+or shared user-facing errors. Custom expressions are restricted to arithmetic,
+constants, variables allowed for the operation, and supported one-argument
+functions; input is never evaluated as arbitrary Python code.
 
 ## Tests and UML
 
